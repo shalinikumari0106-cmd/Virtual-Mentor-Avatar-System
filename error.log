@@ -1,0 +1,30 @@
+node:internal/modules/cjs/loader:1424
+  throw err;
+  ^
+
+Error: Cannot find module './lib/types/json'
+Require stack:
+- C:\Users\tanishk28\Downloads\JioAICloud-Download\JioAICloud-Download\Virtual Mentor Avatar System\sever.js\node_modules\body-parser\index.js
+- C:\Users\tanishk28\Downloads\JioAICloud-Download\JioAICloud-Download\Virtual Mentor Avatar System\sever.js\node_modules\express\lib\express.js
+- C:\Users\tanishk28\Downloads\JioAICloud-Download\JioAICloud-Download\Virtual Mentor Avatar System\sever.js\node_modules\express\index.js
+- C:\Users\tanishk28\Downloads\JioAICloud-Download\JioAICloud-Download\Virtual Mentor Avatar System\sever.js\server.js
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1421:15)
+    at defaultResolveImpl (node:internal/modules/cjs/loader:1059:19)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1064:22)
+    at Module._load (node:internal/modules/cjs/loader:1227:37)
+    at TracingChannel.traceSync (node:diagnostics_channel:328:14)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:245:24)
+    at Module.require (node:internal/modules/cjs/loader:1504:12)
+    at require (node:internal/modules/helpers:152:16)
+    at loadParser (C:\Users\tanishk28\Downloads\JioAICloud-Download\JioAICloud-Download\Virtual Mentor Avatar System\sever.js\node_modules\body-parser\index.js:141:16)
+    at Function.get [as json] (C:\Users\tanishk28\Downloads\JioAICloud-Download\JioAICloud-Download\Virtual Mentor Avatar System\sever.js\node_modules\body-parser\index.js:122:12) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [
+    'C:\\Users\\tanishk28\\Downloads\\JioAICloud-Download\\JioAICloud-Download\\Virtual Mentor Avatar System\\sever.js\\node_modules\\body-parser\\index.js',
+    'C:\\Users\\tanishk28\\Downloads\\JioAICloud-Download\\JioAICloud-Download\\Virtual Mentor Avatar System\\sever.js\\node_modules\\express\\lib\\express.js',
+    'C:\\Users\\tanishk28\\Downloads\\JioAICloud-Download\\JioAICloud-Download\\Virtual Mentor Avatar System\\sever.js\\node_modules\\express\\index.js',
+    'C:\\Users\\tanishk28\\Downloads\\JioAICloud-Download\\JioAICloud-Download\\Virtual Mentor Avatar System\\sever.js\\server.js'
+  ]
+}
+
+Node.js v24.13.0

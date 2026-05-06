@@ -1,0 +1,3625 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mentor Dashboard – Virtual Mentor</title>
+  <meta name="description" content="Mentor dashboard for reviewing and managing student mentor questions.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    /* ── Reset & Base ─────────────────────────────────────────────────── */
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: linear-gradient(135deg, #0f0f23 0%, #1a1a2e 30%, #16213e 60%, #0f3460 100%);
+      min-height: 100vh;
+      color: #fff;
+      background-attachment: fixed;
+      overflow-x: hidden;
+      --faculty-nav-h: 76px;
+      scroll-padding-top: calc(var(--faculty-nav-h) + 16px);
+    }
+
+    /* ── Top Nav ──────────────────────────────────────────────────────── */
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 32px;
+      min-height: var(--faculty-nav-h);
+      background: rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      position: sticky;
+      top: 0;
+      z-index: 5000;
+    }
+
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .nav-brand-icon {
+      width: 36px;
+      height: 36px;
+      background: linear-gradient(135deg, #007AFF, #5856D6);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+    }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .nav-user {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 12px;
+      padding: 8px 16px;
+      font-size: 14px;
+    }
+
+    .nav-user-avatar {
+      width: 28px;
+      height: 28px;
+      background: linear-gradient(135deg, #007AFF, #5856D6);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .btn-logout {
+      background: rgba(255, 59, 48, 0.15);
+      color: #ff453a;
+      border: 1px solid rgba(255, 59, 48, 0.3);
+      padding: 8px 18px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-logout:hover {
+      background: rgba(255, 59, 48, 0.25);
+    }
+
+    /* ── Page Content ─────────────────────────────────────────────────── */
+    .page {
+      max-width: 1200px;
+      margin: 24px auto 0;
+      padding: 40px 24px;
+    }
+
+    body.inbox-open {
+      overflow: hidden;
+    }
+
+    body.inbox-open .page {
+      max-width: 100%;
+      width: 100%;
+      height: calc(100dvh - var(--faculty-nav-h) - 24px);
+      padding: 0;
+      margin: 24px 0 0 0;
+      overflow: hidden;
+    }
+
+    .page-header {
+      margin-bottom: 36px;
+    }
+
+    .page-header h1 {
+      font-size: 36px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #ffffff, #e0e0e0);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 8px;
+    }
+
+    .page-header p {
+      color: rgba(255, 255, 255, 0.55);
+      font-size: 16px;
+    }
+
+    /* ── Mentor Profile Section ────────────────────────────────────────── */
+    .profile-section {
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 20px;
+      padding: 30px;
+      margin-bottom: 40px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 30px;
+    }
+
+    .profile-info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    .profile-item {
+      margin-bottom: 15px;
+    }
+
+    .profile-item h4 {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.4);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 5px;
+    }
+
+    .profile-item p {
+      font-size: 15px;
+      color: #fff;
+    }
+
+    .profile-editable {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 10px;
+      width: 100%;
+      color: #fff;
+      font-family: inherit;
+      resize: vertical;
+      margin-top: 5px;
+      outline: none;
+    }
+
+    .profile-editable:focus {
+      border-color: #007AFF;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .btn-profile-save {
+      background: linear-gradient(135deg, #007AFF, #5856D6);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 15px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 8px;
+      display: none;
+    }
+
+    .profile-item.full-width {
+      grid-column: span 2;
+    }
+
+    /* ── Stats Cards ──────────────────────────────────────────────────── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 20px;
+      margin-bottom: 40px;
+    }
+
+    .stat-card {
+      background: rgba(255, 255, 255, 0.07);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 20px;
+      padding: 24px;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .stat-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+    }
+
+    .stat-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      flex-shrink: 0;
+    }
+
+    .stat-icon.blue {
+      background: rgba(0, 122, 255, 0.2);
+      border: 1px solid rgba(0, 122, 255, 0.3);
+    }
+
+    .stat-icon.purple {
+      background: rgba(88, 86, 214, 0.2);
+      border: 1px solid rgba(88, 86, 214, 0.3);
+    }
+
+    .stat-icon.green {
+      background: rgba(52, 199, 89, 0.2);
+      border: 1px solid rgba(52, 199, 89, 0.3);
+    }
+
+    .stat-icon.orange {
+      background: rgba(255, 159, 10, 0.2);
+      border: 1px solid rgba(255, 159, 10, 0.3);
+    }
+
+    .stat-icon.red {
+      background: rgba(255, 59, 48, 0.2);
+      border: 1px solid rgba(255, 59, 48, 0.3);
+    }
+
+    .stat-info h3 {
+      font-size: 28px;
+      font-weight: 700;
+    }
+
+    .stat-info p {
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.55);
+      margin-top: 2px;
+    }
+
+    /* ── Filters ──────────────────────────────────────────────────────── */
+    .filters-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    .filter-btn {
+      padding: 8px 18px;
+      border-radius: 50px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.07);
+      color: rgba(255, 255, 255, 0.7);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .filter-btn:hover,
+    .filter-btn.active {
+      background: linear-gradient(135deg, #007AFF, #5856D6);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    .search-box {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 12px;
+      padding: 8px 16px;
+    }
+
+    .search-box input {
+      background: none;
+      border: none;
+      outline: none;
+      color: #fff;
+      font-size: 14px;
+      width: 200px;
+    }
+
+    .search-box input::placeholder {
+      color: rgba(255, 255, 255, 0.4);
+    }
+
+    /* ── Questions Table / Cards ──────────────────────────────────────── */
+    .section-title {
+      font-size: 20px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      color: rgba(255, 255, 255, 0.95);
+    }
+
+    .questions-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .question-card {
+      background: rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 18px;
+      padding: 22px 24px;
+      transition: transform 0.2s, box-shadow 0.2s;
+      cursor: pointer;
+    }
+
+    .question-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .question-card-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .category-badge {
+      padding: 4px 12px;
+      border-radius: 50px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    .badge-academics {
+      background: rgba(0, 122, 255, 0.2);
+      color: #4da3ff;
+      border: 1px solid rgba(0, 122, 255, 0.3);
+    }
+
+    .badge-career {
+      background: rgba(88, 86, 214, 0.2);
+      color: #9b9bff;
+      border: 1px solid rgba(88, 86, 214, 0.3);
+    }
+
+    .badge-financial {
+      background: rgba(52, 199, 89, 0.2);
+      color: #4cd964;
+      border: 1px solid rgba(52, 199, 89, 0.3);
+    }
+
+    .badge-posh {
+      background: rgba(255, 159, 10, 0.2);
+      color: #ffb84d;
+      border: 1px solid rgba(255, 159, 10, 0.3);
+    }
+
+    .question-meta {
+      margin-left: auto;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.4);
+    }
+
+    .question-user {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.55);
+    }
+
+    .question-user-dot {
+      width: 6px;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.3);
+      border-radius: 50%;
+    }
+
+    .question-text {
+      font-size: 16px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.9);
+      margin-bottom: 12px;
+      line-height: 1.5;
+    }
+
+    .answer-text {
+      font-size: 14px;
+      color: rgba(255, 255, 255, 0.55);
+      line-height: 1.6;
+      display: none;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      margin-top: 12px;
+      padding-top: 14px;
+    }
+
+    .answer-text.expanded {
+      display: block;
+    }
+
+    .toggle-answer {
+      font-size: 12px;
+      color: #4da3ff;
+      cursor: pointer;
+      font-weight: 500;
+      border: none;
+      background: none;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      width: auto;
+      margin-top: 0;
+    }
+
+    .toggle-answer:hover {
+      color: #007AFF;
+      text-decoration: underline;
+    }
+
+    /* ── Empty state ──────────────────────────────────────────────────── */
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: rgba(255, 255, 255, 0.4);
+    }
+
+    .empty-state .empty-icon {
+      font-size: 48px;
+      margin-bottom: 16px;
+    }
+
+    .empty-state p {
+      font-size: 16px;
+    }
+
+    /* ── Loading ──────────────────────────────────────────────────────── */
+    .loading-spinner {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 60px;
+    }
+
+    .spinner {
+      width: 40px;
+      height: 40px;
+      border: 3px solid rgba(255, 255, 255, 0.1);
+      border-top-color: #007AFF;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    /* ── Toast ────────────────────────────────────────────────────────── */
+    .toast {
+      position: fixed;
+      bottom: 32px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: rgba(30, 30, 50, 0.95);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(20px);
+      color: #fff;
+      padding: 14px 24px;
+      border-radius: 14px;
+      font-size: 14px;
+      font-weight: 500;
+      transition: transform 0.3s ease;
+      z-index: 999;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ── Edit form ────────────────────────────────────────────────────── */
+    .edit-form {
+      display: none;
+      margin-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding-top: 14px;
+    }
+
+    .edit-form.open {
+      display: block;
+    }
+
+    .edit-textarea {
+      width: 100%;
+      min-height: 120px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(0, 122, 255, 0.4);
+      border-radius: 12px;
+      color: #fff;
+      font-size: 14px;
+      line-height: 1.6;
+      padding: 12px 14px;
+      resize: vertical;
+      font-family: inherit;
+      outline: none;
+      box-sizing: border-box;
+    }
+
+    .edit-textarea:focus {
+      border-color: #007AFF;
+      box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.2);
+    }
+
+    .edit-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .btn-save {
+      background: linear-gradient(135deg, #007AFF, #5856D6);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 8px 20px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+      width: auto;
+      margin-top: 0;
+    }
+
+    .btn-save:hover {
+      opacity: 0.85;
+    }
+
+    .btn-save:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+
+    .btn-cancel {
+      background: rgba(255, 255, 255, 0.07);
+      color: rgba(255, 255, 255, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 10px;
+      padding: 8px 18px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.2s;
+      width: auto;
+      margin-top: 0;
+    }
+
+    .btn-cancel:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .edited-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      color: rgba(52, 199, 89, 0.9);
+      background: rgba(52, 199, 89, 0.12);
+      border: 1px solid rgba(52, 199, 89, 0.25);
+      border-radius: 20px;
+      padding: 2px 10px;
+      margin-left: 6px;
+    }
+
+    .card-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-edit {
+      font-size: 12px;
+      color: rgba(255, 159, 10, 0.9);
+      background: rgba(255, 159, 10, 0.1);
+      border: 1px solid rgba(255, 159, 10, 0.25);
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.2s;
+      width: auto;
+      margin-top: 0;
+    }
+
+    .btn-edit:hover {
+      background: rgba(255, 159, 10, 0.2);
+    }
+
+    /* ── Responsive ───────────────────────────────────────────────────── */
+    @media (max-width: 600px) {
+      .nav {
+        padding: 14px 16px;
+      }
+
+      .page {
+        padding: 24px 16px;
+      }
+
+      .page-header h1 {
+        font-size: 26px;
+      }
+
+      .search-box {
+        width: 100%;
+        margin-left: 0;
+      }
+
+      .filters-bar {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+
+    /* ── Resolved card styles ────────────────────────────────── */
+    .question-card.resolved {
+      border-color: rgba(52, 199, 89, 0.35);
+      background: rgba(52, 199, 89, 0.05);
+    }
+
+    .resolved-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      color: rgba(52, 199, 89, 0.95);
+      background: rgba(52, 199, 89, 0.15);
+      border: 1px solid rgba(52, 199, 89, 0.3);
+      border-radius: 20px;
+      padding: 2px 10px;
+      margin-left: 6px;
+    }
+
+    .btn-resolve {
+      font-size: 12px;
+      color: rgba(52, 199, 89, 0.9);
+      background: rgba(52, 199, 89, 0.1);
+      border: 1px solid rgba(52, 199, 89, 0.25);
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.2s;
+      width: auto;
+      margin-top: 0;
+    }
+
+    .btn-resolve:hover {
+      background: rgba(52, 199, 89, 0.2);
+    }
+
+    .btn-resolve:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+
+    /* ── Performance section ───────────────────────────────── */
+    .performance-section {
+      margin-top: 48px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 24px;
+      padding: 32px;
+    }
+
+    .performance-section h2 {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .top-mentor-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: linear-gradient(135deg, #FFD700, #FFA500);
+      color: #1a1a2e;
+      font-weight: 700;
+      font-size: 13px;
+      border-radius: 50px;
+      padding: 5px 16px;
+      box-shadow: 0 4px 20px rgba(255, 165, 0, 0.4);
+      animation: pulse-gold 2s infinite;
+    }
+
+    @keyframes pulse-gold {
+
+      0%,
+      100% {
+        box-shadow: 0 4px 20px rgba(255, 165, 0, 0.4);
+      }
+
+      50% {
+        box-shadow: 0 4px 30px rgba(255, 165, 0, 0.7);
+      }
+    }
+
+    .perf-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .perf-card {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 14px 10px;
+      text-align: center;
+    }
+
+    .perf-card .perf-num {
+      font-size: 22px;
+      font-weight: 700;
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .perf-card .perf-lbl {
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.4);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .star-display {
+      font-size: 18px;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+    }
+
+    /* ── Profile Dropdown ────────────────────────────────────── */
+    .nav-user-wrapper {
+      position: relative;
+      cursor: pointer;
+    }
+
+    .profile-dropdown {
+      position: absolute;
+      top: calc(100% + 12px);
+      right: 0;
+      width: 340px;
+      background: rgba(26, 26, 46, 0.98);
+      backdrop-filter: blur(40px);
+      -webkit-backdrop-filter: blur(40px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 24px;
+      padding: 24px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6);
+      z-index: 1000;
+      display: none;
+      max-height: 85vh;
+      overflow-y: auto;
+      overflow-x: hidden;
+      animation: dropdownIn 0.3s cubic-bezier(0.165, 0.84, 0.44, 1);
+    }
+
+    .profile-dropdown.show {
+      display: block;
+    }
+
+    @keyframes dropdownIn {
+      from {
+        opacity: 0;
+        transform: translateY(-10px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .profile-dropdown h2 {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .dropdown-divider {
+      height: 1px;
+      background: rgba(255, 255, 255, 0.1);
+      margin: 20px 0;
+    }
+
+    .nav-user:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .nav-user.active {
+      border-color: #007AFF;
+      background: rgba(0, 122, 255, 0.1);
+    }
+
+    /* ── Sort select ─────────────────────────────────────────── */
+    .sort-select {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 10px;
+      color: #fff;
+      font-size: 13px;
+      padding: 6px 12px;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .sort-select option {
+      background: #1a1a2e;
+    }
+
+    /* ── Instagram-style Inbox Styles ────────────────────────── */
+    .inbox-page {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 24px;
+      overflow: hidden;
+      height: 100%;
+      min-height: 100%;
+      margin-top: 20px;
+      backdrop-filter: blur(20px);
+    }
+
+    body.inbox-open .inbox-page {
+      margin-top: 0;
+      border-radius: 0;
+      border: 0;
+      height: 100%;
+      min-height: 100%;
+    }
+
+    .inbox-layout-wrapper {
+      display: grid;
+      grid-template-columns: 350px minmax(0, 1fr);
+      height: 100%;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .inbox-sidebar {
+      width: 100%;
+      border-right: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      flex-direction: column;
+      background: rgba(0, 0, 0, 0.2);
+      height: 100%;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      overscroll-behavior: contain;
+    }
+
+    .inbox-header {
+      padding: 24px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .inbox-header h1 {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+
+    .inbox-search-premium {
+      padding: 0 24px 16px;
+      position: relative;
+    }
+
+    .inbox-search-premium input {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 10px 16px 10px 40px;
+      color: #fff;
+      font-size: 14px;
+    }
+
+    .inbox-search-premium .search-icon {
+      position: absolute;
+      left: 36px;
+      top: 10px;
+      opacity: 0.4;
+    }
+
+    .inbox-list {
+      flex: 1;
+      overflow-y: auto;
+      min-height: 0;
+    }
+
+    .inbox-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 16px 24px;
+      cursor: pointer;
+      transition: background 0.2s;
+      border-left: 3px solid transparent;
+    }
+
+    .inbox-item:hover {
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .inbox-item.active {
+      background: rgba(0, 122, 255, 0.1);
+      border-left-color: #007AFF;
+    }
+
+    .inbox-avatar {
+      width: 48px;
+      height: 48px;
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .inbox-avatar img {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .inbox-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .inbox-info-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+
+    .inbox-name {
+      font-weight: 600;
+      font-size: 15px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .inbox-time {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.4);
+    }
+
+    .inbox-message-preview {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .inbox-msg-text {
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.5);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .inbox-unread-count {
+      background: #007AFF;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      min-width: 18px;
+      height: 18px;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .inbox-chat-area {
+      display: flex;
+      flex-direction: column;
+      background: rgba(0, 0, 0, 0.1);
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      height: 100%;
+    }
+
+    .inbox-chat-header {
+      padding: 14px 20px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .inbox-chat-user {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .inbox-chat-user img {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+    }
+
+    .inbox-chat-user h3 {
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .online-status {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.4);
+    }
+
+    .inbox-chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+      scroll-behavior: smooth;
+      overscroll-behavior: contain;
+      background:
+        linear-gradient(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.08)),
+        radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.06) 0%, transparent 35%),
+        radial-gradient(circle at 80% 80%, rgba(255, 255, 255, 0.04) 0%, transparent 40%);
+    }
+
+    .message {
+      max-width: 72%;
+      padding: 10px 14px;
+      border-radius: 16px;
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.42;
+      letter-spacing: 0.1px;
+      word-break: break-word;
+      white-space: pre-wrap;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+    }
+
+    .message.user {
+      /* ME (Mentor) */
+      align-self: flex-end;
+      background: linear-gradient(135deg, #0a84ff 0%, #0a74f0 100%);
+      color: #fff;
+      border-bottom-right-radius: 6px;
+    }
+
+    .message.mentor {
+      /* OTHER (Student) */
+      align-self: flex-start;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #fff;
+      border-bottom-left-radius: 6px;
+    }
+
+    .inbox-chat-footer {
+      padding: 16px 20px;
+      background: rgba(0, 0, 0, 0.2);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      position: relative;
+      bottom: auto;
+      flex-shrink: 0;
+      z-index: 2;
+      backdrop-filter: blur(12px);
+    }
+
+    .inbox-chat-footer form {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .inbox-chat-footer input {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 22px;
+      padding: 12px 16px;
+      color: #fff;
+      outline: none;
+      margin: 0;
+      min-height: 44px;
+      font-size: 14px;
+    }
+
+    .inbox-chat-footer button {
+      background: #007AFF;
+      color: #fff;
+      border: none;
+      padding: 0 24px;
+      border-radius: 22px;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 44px;
+      white-space: nowrap;
+      font-size: 14px;
+    }
+
+    .inbox-chat-active {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    @media (max-width: 920px) {
+      .inbox-chat-header {
+        padding: 12px 14px;
+      }
+
+      .inbox-chat-messages {
+        padding: 12px;
+        gap: 8px;
+        overflow-y: auto;
+      }
+
+      .message {
+        max-width: 86%;
+        font-size: 13.5px;
+      }
+
+      .inbox-chat-footer {
+        padding: 10px 14px;
+      }
+
+      .inbox-chat-footer form {
+        gap: 8px;
+      }
+
+      .inbox-chat-footer button {
+        padding: 0 16px;
+      }
+    }
+
+    .inbox-chat-empty {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.3;
+      min-height: 0;
+    }
+
+    .inbox-chat-empty .empty-icon {
+      font-size: 64px;
+      margin-bottom: 20px;
+    }
+
+    .btn-back-premium {
+      background: none;
+      border: none;
+      color: #007AFF;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 0;
+      margin-bottom: 16px;
+      transition: transform 0.2s;
+    }
+
+    .btn-back-premium:hover {
+      transform: translateX(-4px);
+    }
+
+    /* Status Dot */
+    .status-dot-online {
+      position: absolute;
+      bottom: 2px;
+      right: 2px;
+      width: 12px;
+      height: 12px;
+      background: #34c759;
+      border: 2px solid #1a1a2e;
+      border-radius: 50%;
+    }
+
+    .message.urgent {
+      border: 2px solid #ff3b30;
+      background: rgba(255, 59, 48, 0.1);
+    }
+
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    .kpi-card {
+      grid-column: span 3;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      padding: 18px;
+      min-height: 98px;
+    }
+
+    .kpi-card .kpi-label {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.6);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+    }
+
+    .kpi-card .kpi-value {
+      margin-top: 10px;
+      font-size: 34px;
+      font-weight: 700;
+      color: #fff;
+      line-height: 1;
+    }
+
+    .chart-panel {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      padding: 16px;
+      min-height: 320px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .chart-panel h3 {
+      font-size: 14px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      min-height: 250px;
+    }
+
+    #resolvedChartPanel {
+      grid-column: span 4;
+    }
+
+    #categoryChartPanel {
+      grid-column: span 8;
+    }
+
+    .inbox-section-title {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.58);
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      margin: 14px 0 8px;
+      padding: 0 6px;
+    }
+
+    .inbox-tabs {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 8px 14px 10px;
+      padding: 6px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05);
+      overflow-x: auto;
+    }
+
+    .inbox-tab-btn {
+      flex: 1;
+      min-width: 0;
+      width: auto;
+      margin: 0;
+      padding: 8px 12px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.72);
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    .inbox-tab-btn.active {
+      background: linear-gradient(135deg, #007AFF, #5856D6);
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .inbox-tab-panel {
+      min-height: 0;
+    }
+
+    #resolvedInboxList {
+      margin-top: 4px;
+    }
+
+    .btn-resolve-session {
+      margin-left: auto;
+      background: rgba(52, 199, 89, 0.18);
+      border: 1px solid rgba(52, 199, 89, 0.45);
+      color: #8fffbb;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 10px;
+      padding: 8px 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-resolve-session:hover {
+      background: rgba(52, 199, 89, 0.28);
+    }
+
+    .btn-resolve-session:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .mentor-reopen-state {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      margin-left: auto;
+      margin-right: 10px;
+    }
+
+    .mentor-reopen-state small {
+      color: #ffd67a;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .btn-reopen-session {
+      background: rgba(0, 122, 255, 0.2);
+      border-color: rgba(0, 122, 255, 0.45);
+      color: #a8d4ff;
+    }
+
+    .btn-reopen-session:hover {
+      background: rgba(0, 122, 255, 0.3);
+    }
+
+    .open-inbox-sidebar-btn,
+    .close-inbox-sidebar-btn {
+      display: none;
+      min-height: 44px;
+      min-width: 44px;
+      margin-bottom: 10px;
+    }
+
+    @media (max-width: 980px) {
+      .kpi-card {
+        grid-column: span 6;
+      }
+
+      #resolvedChartPanel,
+      #categoryChartPanel {
+        grid-column: span 12;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .kpi-card {
+        grid-column: span 12;
+      }
+    }
+
+    @media (max-width: 767px) {
+      body {
+        --faculty-nav-h: 68px;
+      }
+
+      .inbox-page {
+        padding: 0;
+      }
+
+      .inbox-layout-wrapper {
+        grid-template-columns: 1fr;
+        height: 100%;
+        border-radius: 0;
+        position: relative;
+      }
+
+      .inbox-sidebar {
+        position: absolute;
+        inset: 0;
+        z-index: 5;
+        background: rgba(18, 18, 30, 0.98);
+        transform: translateX(-100%);
+        transition: transform 0.25s ease;
+        border-right: 0;
+      }
+
+      body.mobile-inbox-open .inbox-sidebar {
+        transform: translateX(0);
+      }
+
+      .open-inbox-sidebar-btn,
+      .close-inbox-sidebar-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .inbox-chat-area {
+        display: flex;
+      }
+
+      .inbox-chat-header {
+        padding: 12px;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+
+      .inbox-chat-user {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .mentor-reopen-state {
+        align-items: flex-start;
+        width: 100%;
+        margin: 0;
+        order: 3;
+      }
+
+      .btn-resolve-session,
+      .btn-reopen-session,
+      .inbox-chat-footer button,
+      .filter-btn,
+      .inbox-tab-btn,
+      .inbox-item {
+        min-height: 44px;
+      }
+
+      .inbox-chat-footer {
+        padding: 12px;
+        position: sticky;
+        bottom: 0;
+      }
+
+      .inbox-chat-footer form {
+        flex-direction: column;
+      }
+
+      .inbox-chat-footer input,
+      .inbox-chat-footer button {
+        width: 100%;
+      }
+    }
+
+    @media (min-width: 768px) and (max-width: 1024px) {
+      .inbox-layout-wrapper {
+        grid-template-columns: minmax(300px, 36%) minmax(0, 1fr);
+        height: 100%;
+      }
+
+      .inbox-chat-header {
+        gap: 10px;
+      }
+
+      .mentor-reopen-state {
+        margin-right: 0;
+      }
+    }
+
+    @media (min-width: 1025px) {
+      .inbox-layout-wrapper {
+        height: 100%;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- Nav -->
+  <nav class="nav">
+    <div class="nav-brand">
+      <div class="nav-brand-icon">🎓</div>
+      <span>Mentor Dashboard</span>
+    </div>
+    <div class="nav-right">
+      <div class="notification-wrapper" style="position:relative;">
+        <button class="nav-icon-btn" id="navNotifBtn" title="Notifications"
+          style="background:none; border:none; color:white; font-size:24px; cursor:pointer; position:relative; padding: 5px;">
+          <span>🔔</span>
+          <span class="badge" id="notifBadge"
+            style="display:none; position:absolute; top:-2px; right:-2px; background:#ff3b30; color:white; font-size:10px; font-weight:700; min-width:18px; height:18px; display:flex; align-items:center; justify-content:center; border-radius:10px; border:2px solid #1a1a2e;">0</span>
+        </button>
+        <div class="notif-dropdown" id="notifDropdown"
+          style="display:none; position:absolute; top:50px; right:0; width:340px; background:rgba(26,26,46,0.98); border:1px solid rgba(255,255,255,0.15); border-radius:16px; padding:0; z-index:10000; backdrop-filter:blur(40px); box-shadow: 0 20px 50px rgba(0,0,0,0.5);">
+          <div class="notif-header"
+            style="display:flex; justify-content:space-between; align-items:center; padding:16px 20px; border-bottom:1px solid rgba(255,255,255,0.1);">
+            <h3 style="font-size:16px; font-weight:700;">Notifications</h3>
+            <button id="clearNotifsBtn"
+              style="background:none; border:none; color:#007AFF; font-size:13px; font-weight:600; cursor:pointer;">Clear
+              All</button>
+          </div>
+          <div id="notifList" class="notif-list" style="max-height:400px; overflow-y:auto; padding:8px 0;">
+            <p class="notif-empty"
+              style="text-align:center; color:rgba(255,255,255,0.4); font-size:14px; padding:30px 0;">No new
+              notifications</p>
+          </div>
+        </div>
+      </div>
+      <!-- Inbox Bell -->
+      <button class="nav-icon-btn" id="navInboxBtn" title="Inbox"
+        style="background:none; border:none; color:white; font-size:24px; cursor:pointer; position:relative; padding: 5px;">
+        <span>💬</span>
+        <span class="badge" id="inboxBadge"
+          style="display:none; position:absolute; top:-2px; right:-2px; background:#007AFF; color:white; font-size:10px; font-weight:700; min-width:18px; height:18px; display:flex; align-items:center; justify-content:center; border-radius:10px; border:2px solid #1a1a2e;">0</span>
+      </button>
+    </div>
+    <div class="nav-user-wrapper" id="profileWrapper">
+      <div class="nav-user" id="navUser">
+        <div class="nav-user-avatar" id="userInitial">F</div>
+        <span id="navUserName">Faculty</span>
+        <span
+          style="font-size:11px;color:rgba(255,255,255,0.4);background:rgba(255,255,255,0.08);padding:2px 8px;border-radius:20px;margin-left:4px;">Faculty</span>
+        <span style="font-size:10px;margin-left:4px;opacity:0.5;">▼</span>
+      </div>
+
+      <div class="profile-dropdown" id="profileDropdown">
+        <!-- Mentor Identity Header -->
+        <div class="profile-dropdown-header"
+          style="display: flex; align-items: center; gap: 16px; margin-bottom: 24px; padding-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.1);">
+          <div class="nav-user-avatar" id="profInitial" style="width: 52px; height: 52px; font-size: 20px;">F</div>
+          <div style="flex: 1;">
+            <h2 id="profFullNameWithTitle" style="margin: 0; font-size: 18px; font-weight: 700;">Name</h2>
+            <p id="profHeaderUsername" style="margin: 2px 0 0; font-size: 13px; color: rgba(255,255,255,0.5);">@username
+            </p>
+            <p id="profHeaderEmail" style="margin: 2px 0 0; font-size: 13px; color: rgba(255,255,255,0.4);">
+              email@example.com</p>
+          </div>
+        </div>
+
+        <h2>📊 My Performance <span id="topMentorBadge" style="display:none;" class="top-mentor-badge">🏆 Top
+            Mentor</span></h2>
+        <div class="perf-grid">
+          <div class="perf-card" style="grid-column: span 2;">
+            <div class="star-display" id="perfStars">★★★★★</div>
+            <span class="perf-lbl">Your Rating</span>
+          </div>
+          <div class="perf-card">
+            <span class="perf-num" id="statTotal">–</span>
+            <span class="perf-lbl">Total Queries</span>
+          </div>
+          <div class="perf-card">
+            <span class="perf-num" id="statSolved" style="color:#34c759;">–</span>
+            <span class="perf-lbl">Solved Queries</span>
+          </div>
+          <div class="perf-card">
+            <span class="perf-num" id="statPending" style="color:#ff9f0a;">–</span>
+            <span class="perf-lbl">Pending Queries</span>
+          </div>
+          <div class="perf-card">
+            <span class="perf-num" id="statAvgResp">–</span>
+            <span class="perf-lbl">Avg Response</span>
+          </div>
+        </div>
+
+
+        <!-- Thought of the Day -->
+        <div class="profile-thought-card"
+          style="margin: 20px 0; padding: 15px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; text-align: center;">
+          <span
+            style="font-size: 10px; color: rgba(255,255,255,0.4); text-transform: uppercase; display: block; margin-bottom: 5px;">🌟
+            Thought of the Day</span>
+          <p id="profThoughtText"
+            style="font-style: italic; color: #fff; font-size: 13px; margin: 0; line-height: 1.4;">–</p>
+        </div>
+        <div class="dropdown-divider"></div>
+
+        <!-- ── Mentor Profile Details ── -->
+        <div class="mentor-profile-dropdown-content">
+          <h2 style="margin-top:0;">👤 My Profile</h2>
+
+          <div class="profile-item" style="margin-bottom:12px;">
+            <h4 style="font-size:10px;color:rgba(255,255,255,0.4);text-transform:uppercase;margin-bottom:2px;">Current
+              Designation</h4>
+            <p id="profDesignation" style="font-size:14px; color: #fff;">–</p>
+          </div>
+
+          <div class="profile-item" style="margin-bottom:12px;">
+            <h4 style="font-size:10px;color:rgba(255,255,255,0.4);text-transform:uppercase;margin-bottom:2px;">Company /
+              Organisation</h4>
+            <p id="profCompany" style="font-size:14px; color: rgba(255,255,255,0.8);">–</p>
+          </div>
+
+          <div class="profile-item" style="margin-bottom:12px;">
+            <h4 style="font-size:10px;color:rgba(255,255,255,0.4);text-transform:uppercase;margin-bottom:2px;">Bio /
+              About Me</h4>
+            <p id="profBio" style="font-size:13px;line-height:1.4;color:rgba(255,255,255,0.7);">–</p>
+          </div>
+
+          <div class="profile-item" style="margin-bottom:12px;">
+            <h4 style="font-size:10px;color:rgba(255,255,255,0.4);text-transform:uppercase;margin-bottom:2px;">
+              Experience</h4>
+            <p style="font-size:13px;"><span id="profExperience">–</span></p>
+          </div>
+
+          <div class="profile-item" style="margin-bottom:12px;">
+            <h4 style="font-size:10px;color:rgba(255,255,255,0.4);text-transform:uppercase;margin-bottom:2px;">Expertise
+              & Achievements</h4>
+            <p id="profSkills" style="font-size:13px;color:rgba(255,255,255,0.7);margin-bottom:4px;">–</p>
+            <p id="profAchievements" style="font-size:13px;color:rgba(255,255,255,0.5);">–</p>
+          </div>
+
+          <div class="dropdown-divider" style="margin: 15px 0; opacity: 0.5;"></div>
+          <h2 style="font-size: 14px; color: rgba(255,255,255,0.6);">⚙️ Profile Settings</h2>
+
+          <div class="profile-item" style="margin-bottom:15px;">
+            <h4 style="font-size:10px;color:rgba(255,255,255,0.4);text-transform:uppercase;margin-bottom:5px;">Mentoring
+              Style</h4>
+            <textarea id="editMentoringStyle" class="profile-editable" rows="2" style="font-size:13px;"
+              placeholder="Describe your style..."></textarea>
+            <button id="saveMentoringStyle" class="btn-profile-save">Save changes</button>
+          </div>
+          <div class="profile-item" style="margin-bottom:15px;">
+            <h4 style="font-size:10px;color:rgba(255,255,255,0.4);text-transform:uppercase;margin-bottom:5px;">
+              Availability</h4>
+            <textarea id="editAvailability" class="profile-editable" rows="2" style="font-size:13px;"
+              placeholder="e.g., Weekdays 6-8 PM"></textarea>
+            <button id="saveAvailability" class="btn-profile-save">Save changes</button>
+          </div>
+        </div>
+
+        <div class="dropdown-divider"></div>
+        <button class="btn-logout" id="logoutBtn" style="width:100%; margin:0;">Sign Out</button>
+      </div>
+    </div>
+    </div>
+  </nav>
+
+  <!-- Page -->
+  <main class="page">
+
+    <div class="page-header">
+      <h1>Mentor Dashboard</h1>
+      <p id="facultyMainSubtitle">Review and manage student questions in your category.</p>
+    </div>
+
+
+
+    <!-- Stats (Category breakdown only) -->
+    <div class="stats-grid" id="statsGrid">
+      <div class="stat-card">
+        <div class="stat-icon blue">📚</div>
+        <div class="stat-info">
+          <h3 id="statAcademics">–</h3>
+          <p>Academics</p>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon purple">💼</div>
+        <div class="stat-info">
+          <h3 id="statCareer">–</h3>
+          <p>Career</p>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon green">💰</div>
+        <div class="stat-info">
+          <h3 id="statFinancial">–</h3>
+          <p>Financial</p>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon orange">⚖️</div>
+        <div class="stat-info">
+          <h3 id="statPOSH">–</h3>
+          <p>POSH</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mentor Inbox -->
+    <div id="inboxPage" class="inbox-page" style="display: none;">
+      <div class="inbox-layout-wrapper">
+        <!-- Sidebar: Session List -->
+        <div class="inbox-sidebar">
+          <div class="inbox-header">
+            <button id="backFromInboxBtn" class="btn-back-premium">
+              <span class="btn-back-icon">←</span>
+              <span>Back to Dashboard</span>
+            </button>
+            <button id="closeInboxSidebarBtn" class="btn-back-premium close-inbox-sidebar-btn" type="button">Close
+              Inbox</button>
+            <h1>Student Inbox</h1>
+            <div class="inbox-filters">
+              <button class="filter-btn active" data-inbox-filter="all">All</button>
+              <button class="filter-btn" data-inbox-filter="unread">Unread</button>
+            </div>
+          </div>
+          <div class="inbox-search-premium">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="inboxSearchInput" placeholder="Search students...">
+          </div>
+          <div class="inbox-tabs" id="mentorInboxTabs">
+            <button class="inbox-tab-btn active" data-inbox-tab="primary">Queries</button>
+            <button class="inbox-tab-btn" data-inbox-tab="general">Resolved</button>
+          </div>
+          <div class="inbox-tab-panel" data-inbox-panel="primary">
+            <div id="inboxList" class="inbox-list">
+              <p class="notif-empty">No student conversations yet.</p>
+            </div>
+          </div>
+          <div class="inbox-tab-panel" data-inbox-panel="general" style="display:none;">
+            <div id="resolvedInboxList" class="inbox-list">
+              <p class="notif-empty">No resolved queries yet.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Main Area: Chat Window -->
+        <div class="inbox-chat-area" id="inboxChatArea">
+          <div class="inbox-chat-empty">
+            <div class="empty-icon">💬</div>
+            <p>Select a student to start chatting</p>
+          </div>
+          <!-- Dynamic Chat Content -->
+          <div class="inbox-chat-active" style="display:none;" id="activeInboxChat">
+            <div class="inbox-chat-header">
+              <button id="openInboxSidebarBtn" class="btn-back-premium open-inbox-sidebar-btn"
+                type="button">Inbox</button>
+              <div class="inbox-chat-user">
+                <img id="activeChatAvatar" src="/images/professor.png">
+                <div>
+                  <h3 id="activeChatName">Student Name</h3>
+                  <span class="online-status" id="activeChatStatus">Offline</span>
+                </div>
+              </div>
+              <div id="mentorReopenState" class="mentor-reopen-state" style="display:none;">
+                <small id="mentorReopenTimer"></small>
+                <button id="reopenSessionBtn" class="btn-resolve-session btn-reopen-session" type="button">Reopen
+                  Chat</button>
+              </div>
+              <button id="resolveSessionBtn" class="btn-resolve-session" type="button">Mark as Resolved</button>
+            </div>
+            <div class="inbox-chat-messages" id="inboxChatMessages"></div>
+            <div class="inbox-chat-footer">
+              <form id="inboxChatForm">
+                <input type="text" id="inboxChatInput" placeholder="Type a message..." required>
+                <button type="submit">Send</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title" id="listTitle">Mentor Performance Dashboard</div>
+    <div class="dashboard-grid" id="mentorDashboardGrid">
+      <div class="kpi-card">
+        <div class="kpi-label">Total Queries</div>
+        <div class="kpi-value" id="dashTotalQueries">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Resolved Queries</div>
+        <div class="kpi-value" id="dashResolvedQueries">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Pending Queries</div>
+        <div class="kpi-value" id="dashPendingQueries">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Average Rating</div>
+        <div class="kpi-value" id="dashAverageRating">0.0</div>
+      </div>
+
+      <div class="chart-panel" id="resolvedChartPanel">
+        <h3>Resolved vs Pending</h3>
+        <div class="chart-wrap">
+          <canvas id="resolvedPendingChart"></canvas>
+        </div>
+      </div>
+
+      <div class="chart-panel" id="categoryChartPanel">
+        <h3>Category-wise Queries</h3>
+        <div class="chart-wrap">
+          <canvas id="categoryQueriesChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+
+
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    (function () {
+      // ── Supabase Initialization ──────────────────────────────────────────────
+      const VITE_SUPABASE_URL = 'https://xvmzkoluxripmmtjjtka.supabase.co';
+      const VITE_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh2bXprb2x1eHJpcG1tdGpqdGthIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI0NjE5MTIsImV4cCI6MjA4ODAzNzkxMn0.Qyy0yXjN-6pB4C8Q7NhxpQlSlpWn7Bq7gL1ZR7H3hDI';
+      const supabase = window.supabase ? window.supabase.createClient(VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY) : null;
+
+      const authToken = localStorage.getItem('authToken');
+      const authUser = JSON.parse(localStorage.getItem('authUser') || 'null');
+      const API_BASE = (window.location.protocol === 'file:') ? 'http://localhost:3000' : '';
+      const DEFAULT_AVATAR = '/images/professor.png';
+      const REOPEN_WINDOW_MS = 5 * 60 * 1000;
+
+      function normalizeAvatarUrl(url) {
+        if (typeof url !== 'string') return DEFAULT_AVATAR;
+        const clean = url.trim();
+        return clean || DEFAULT_AVATAR;
+      }
+
+      function applyAvatarToCircle(element, avatarUrl, fallbackInitial) {
+        if (!element) return;
+        const src = normalizeAvatarUrl(avatarUrl);
+        const initial = (fallbackInitial || 'F').toString().charAt(0).toUpperCase();
+        element.textContent = initial;
+        element.style.background = 'linear-gradient(135deg, #007AFF, #5856D6)';
+        element.innerHTML = `<img src="${src}" alt="Profile avatar" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" onerror="this.onerror=null;this.src='${DEFAULT_AVATAR}';">`;
+        element.style.background = 'transparent';
+      }
+
+      // Guard: must be logged in as faculty
+      if (!authToken || !authUser) { window.location.href = 'index.html'; return; }
+      if (authUser.role !== 'faculty') {
+        showToast('Access denied. Faculty only.');
+        setTimeout(() => { window.location.href = 'index.html'; }, 1500);
+        return;
+      }
+
+      // ─── Positive Thought of the Day ──────────────────────────────────────────────
+      const positiveThoughts = [
+        "Believe you can and you're halfway there. - Theodore Roosevelt",
+        "Your only limit is your mind.",
+        "Quality is not an act, it is a habit. - Aristotle",
+        "The only way to do great work is to love what you do. - Steve Jobs",
+        "Strive for progress, not perfection.",
+        "Success is not final; failure is not fatal: it is courage to continue. - Winston Churchill",
+        "Hard work beats talent when talent doesn't work hard.",
+        "Focus on being productive instead of busy.",
+        "Your attitude determines your direction.",
+        "Small steps in the right direction can turn out to be the biggest step.",
+        "Don't stop until you're proud.",
+        "Challenges make life interesting; overcoming them makes life meaningful.",
+        "The secret of getting ahead is getting started. - Mark Twain",
+        "Action is the foundational key to all success. - Pablo Picasso",
+        "Efficiency is doing things right; effectiveness is doing the right things."
+      ];
+
+      function getThoughtOfTheDay() {
+        const dayOfYear = Math.floor((new Date() - new Date(new Date().getFullYear(), 0, 0)) / (1000 * 60 * 60 * 24));
+        return positiveThoughts[dayOfYear % positiveThoughts.length];
+      }
+
+      const nameInfo = (function (u) {
+        // Priority: name, then username, then email-prefix
+        const name = u.name || u.username || (u.email ? u.email.split('@')[0] : 'Faculty');
+        return { name, initial: name.charAt(0).toUpperCase() };
+      })(authUser);
+
+      function formatDisplayNameWithTitle(user) {
+        var name = (user && (user.name || user.username || (user.email ? user.email.split('@')[0] : 'Faculty'))) || 'Faculty';
+        var title = user && user.title ? String(user.title).trim() : '';
+        if (title) return title + ' ' + name;
+        return name;
+      }
+
+      // Navy bar name: Full Name (with Title if available)
+      const fullDisplayName = formatDisplayNameWithTitle(authUser);
+      document.getElementById('navUserName').textContent = fullDisplayName || nameInfo.name;
+      applyAvatarToCircle(document.getElementById('userInitial'), authUser.avatar_url, nameInfo.initial);
+
+      // Update dropdown header with Name, Title, Username, Email
+      const profFullHeader = document.getElementById('profFullNameWithTitle');
+      const profUserHeader = document.getElementById('profHeaderUsername');
+      const profEmailHeader = document.getElementById('profHeaderEmail');
+      const profInitEl = document.getElementById('profInitial');
+
+      if (profFullHeader) {
+        profFullHeader.textContent = fullDisplayName || nameInfo.name;
+      }
+      if (profUserHeader) profUserHeader.textContent = '@' + (authUser.username || 'username');
+      if (profEmailHeader) profEmailHeader.textContent = authUser.email || '';
+      if (profInitEl) applyAvatarToCircle(profInitEl, authUser.avatar_url, nameInfo.initial);
+
+      // Fill Profile Details
+      async function loadFullProfile() {
+        try {
+          const res = await fetch(API_BASE + '/api/profile', {
+            headers: { 'Authorization': 'Bearer ' + authToken }
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const u = data.user;
+            if (!u) return;
+            authUser.name = u.name || authUser.name;
+            authUser.email = u.email || authUser.email;
+            authUser.avatar_url = normalizeAvatarUrl(u.avatar_url || authUser.avatar_url || DEFAULT_AVATAR);
+            localStorage.setItem('authUser', JSON.stringify(authUser));
+
+            const refreshedNameInfo = (function (user) {
+              const name = user.name || user.username || (user.email ? user.email.split('@')[0] : 'Faculty');
+              return { name, initial: name.charAt(0).toUpperCase() };
+            })(authUser);
+
+            const refreshedDisplayName = formatDisplayNameWithTitle(authUser);
+            document.getElementById('navUserName').textContent = refreshedDisplayName || refreshedNameInfo.name;
+            if (profFullHeader) profFullHeader.textContent = refreshedDisplayName || refreshedNameInfo.name;
+            if (profUserHeader) profUserHeader.textContent = '@' + (authUser.username || 'username');
+            if (profEmailHeader) profEmailHeader.textContent = authUser.email || '';
+            applyAvatarToCircle(document.getElementById('userInitial'), authUser.avatar_url, refreshedNameInfo.initial);
+            applyAvatarToCircle(document.getElementById('profInitial'), authUser.avatar_url, refreshedNameInfo.initial);
+
+            var profDesignationEl = document.getElementById('profDesignation');
+            var profCompanyEl = document.getElementById('profCompany');
+            var profExperienceEl = document.getElementById('profExperience');
+            var profCategoryEl = document.getElementById('profCategory');
+            var profBioEl = document.getElementById('profBio');
+            var profSkillsEl = document.getElementById('profSkills');
+            var profAchievementsEl = document.getElementById('profAchievements');
+            var mentoringStyleEl = document.getElementById('editMentoringStyle');
+            var availabilityEl = document.getElementById('editAvailability');
+
+            if (profDesignationEl) profDesignationEl.textContent = u.designation || '–';
+            if (profCompanyEl) profCompanyEl.textContent = u.company || '–';
+            if (profExperienceEl) profExperienceEl.textContent = (u.experience || '0') + ' Years';
+            if (profCategoryEl) profCategoryEl.textContent = u.category || '–';
+            if (profBioEl) profBioEl.textContent = u.bio || 'No bio provided.';
+            if (profSkillsEl) profSkillsEl.textContent = u.skills || '–';
+            if (profAchievementsEl) profAchievementsEl.textContent = u.achievements || '–';
+
+            if (mentoringStyleEl) mentoringStyleEl.value = u.mentoring_style || '';
+            if (availabilityEl) availabilityEl.value = u.availability || '';
+          }
+        } catch (err) { console.error('Full profile load failed:', err); }
+      }
+      loadFullProfile();
+
+      // Set Thought of the Day
+      const thoughtEl = document.getElementById('profThoughtText');
+      if (thoughtEl) thoughtEl.textContent = getThoughtOfTheDay();
+
+      // Update Greeting
+      function updateGreeting() {
+        const hour = new Date().getHours();
+        let greeting = "Good morning";
+        if (hour >= 12 && hour < 17) greeting = "Good afternoon";
+        else if (hour >= 17) greeting = "Good evening";
+
+        const name = nameInfo.name;
+        document.querySelector('.page-header h1').innerHTML = `${greeting}, ${name}`;
+      }
+      updateGreeting();
+
+      // Editable handlers
+      ['MentoringStyle', 'Availability'].forEach(field => {
+        const ta = document.getElementById('edit' + field);
+        const btn = document.getElementById('save' + field);
+        if (!ta || !btn) return;
+
+        ta.addEventListener('focus', () => btn.style.display = 'block');
+        btn.addEventListener('click', async (e) => {
+          e.stopPropagation(); // Prevent dropdown from processing first
+          const value = ta.value.trim();
+          btn.disabled = true;
+          btn.textContent = 'Saving...';
+          const update = {};
+          update[field === 'MentoringStyle' ? 'mentoring_style' : 'availability'] = value;
+
+          try {
+            const res = await fetch(API_BASE + '/api/profile', {
+              method: 'PATCH',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + authToken
+              },
+              body: JSON.stringify(update)
+            });
+            if (res.ok) {
+              const data = await res.json();
+              showToast('✅ Saved successfully!');
+              btn.style.display = 'none';
+              // Update local authUser bio if it was included (bio case) but here it's style/avail
+              if (data.user) {
+                // Optionally update authUser in localStorage if needed
+              }
+            } else {
+              const errData = await res.json();
+              showToast('❌ Save failed: ' + (errData.error || 'Server error'));
+            }
+          } catch (e) { showToast('Network error.'); }
+          finally { btn.disabled = false; btn.textContent = 'Save changes'; }
+        });
+      });
+
+      // Prevent dropdown from closing when clicking inside
+      document.getElementById('profileDropdown').addEventListener('click', function (e) {
+        e.stopPropagation();
+      });
+
+      // Show faculty's category in the page subtitle
+      const facultyCategory = authUser.category || null;
+      if (facultyCategory) {
+        document.querySelector('.page-header h1').textContent = 'Mentor Dashboard';
+        document.querySelector('.page-header p').textContent = 'Category: ' + facultyCategory;
+      }
+
+      document.getElementById('logoutBtn').addEventListener('click', function () {
+        localStorage.removeItem('authToken');
+        localStorage.removeItem('authUser');
+        window.location.href = 'index.html';
+      });
+
+      // ── State ────────────────────────────────────────────────────────────────────
+      let allQuestions = [];
+      let activeFilter = 'All';
+      let queryViewMode = 'all';
+      let dashboardRefreshTimer = null;
+      let dashboardRealtimeChannel = null;
+      let resolvedPendingChart = null;
+      let categoryQueriesChart = null;
+      let lastDashboardAnalytics = null;
+      let dashboardNavInitLock = false;
+      var dashboardSectionSelectors = ['#mentorDashboardGrid', '#listTitle', '.page-header', '.stats-grid', '.filters-bar'];
+
+      function refreshFacultyDashboard(silent) {
+        loadDashboard(silent).then(function () {
+          renderCharts();
+        });
+      }
+
+      function getDashboardSections() {
+        var sections = [];
+        dashboardSectionSelectors.forEach(function (selector) {
+          var found = document.querySelectorAll(selector);
+          Array.prototype.forEach.call(found, function (el) { sections.push(el); });
+        });
+        return sections;
+      }
+
+      function hideDashboardView() {
+        getDashboardSections().forEach(function (el) {
+          if (!el.dataset.dashboardInlineDisplaySet) {
+            el.dataset.dashboardInlineDisplay = el.style.display || '';
+            el.dataset.dashboardInlineDisplaySet = '1';
+          }
+          el.classList.remove('dashboard-visible');
+          el.classList.add('dashboard-hidden');
+          el.style.display = 'none';
+        });
+        document.body.classList.add('inbox-open');
+      }
+
+      function resetDashboardLayout() {
+        var grid = document.getElementById('mentorDashboardGrid');
+        var title = document.getElementById('listTitle');
+        if (grid) grid.classList.add('dashboard-grid');
+        if (title) title.classList.add('section-title');
+
+        getDashboardSections().forEach(function (el) {
+          el.classList.remove('dashboard-hidden');
+          el.classList.add('dashboard-visible');
+
+          var originalInlineDisplay = el.dataset.dashboardInlineDisplay || '';
+          if (originalInlineDisplay) {
+            el.style.display = originalInlineDisplay;
+          } else {
+            el.style.removeProperty('display');
+          }
+
+          delete el.dataset.dashboardInlineDisplay;
+          delete el.dataset.dashboardInlineDisplaySet;
+
+          if (!el.getAttribute('style')) {
+            el.removeAttribute('style');
+          }
+        });
+        document.body.classList.remove('inbox-open');
+      }
+
+      function destroyDashboardCharts() {
+        if (window.Chart && typeof window.Chart.getChart === 'function') {
+          var resolvedChartInstance = window.Chart.getChart('resolvedPendingChart');
+          if (resolvedChartInstance) {
+            resolvedChartInstance.destroy();
+          }
+
+          var categoryChartInstance = window.Chart.getChart('categoryQueriesChart');
+          if (categoryChartInstance) {
+            categoryChartInstance.destroy();
+          }
+        }
+
+        if (resolvedPendingChart) {
+          resolvedPendingChart.destroy();
+          resolvedPendingChart = null;
+        }
+        if (categoryQueriesChart) {
+          categoryQueriesChart.destroy();
+          categoryQueriesChart = null;
+        }
+        if (window.myChart && typeof window.myChart.destroy === 'function') {
+          window.myChart.destroy();
+          window.myChart = null;
+        }
+      }
+
+      async function loadDashboard(silent) {
+        await loadDashboardAnalytics(silent);
+        await loadFacultyStats();
+      }
+
+      function renderCharts() {
+        if (!lastDashboardAnalytics) return;
+        destroyDashboardCharts();
+        renderResolvedPendingChart(lastDashboardAnalytics.resolvedQueries, lastDashboardAnalytics.pendingQueries);
+        renderCategoryChart(lastDashboardAnalytics.categoryBreakdown || {});
+      }
+
+      async function returnToDashboard(silent) {
+        if (dashboardNavInitLock) return;
+        dashboardNavInitLock = true;
+
+        inboxPage.style.display = 'none';
+        document.body.classList.remove('mobile-inbox-open');
+        try {
+          resetDashboardLayout();
+          await loadDashboard(!!silent);
+          renderCharts();
+        } finally {
+          dashboardNavInitLock = false;
+        }
+      }
+
+      function renderRatingStars(rating) {
+        var value = Number(rating) || 4.5;
+        var filled = Math.round(value);
+        var stars = [];
+        for (var i = 1; i <= 5; i++) {
+          stars.push('<span style="color:' + (i <= filled ? '#FFD700' : 'rgba(255,255,255,0.25)') + ';text-shadow:' + (i <= filled ? '0 0 12px rgba(255, 215, 0, 0.35)' : 'none') + ';">★</span>');
+        }
+        return stars.join('') + ' <span style="font-size:14px;color:rgba(255,255,255,0.75);margin-left:6px;">' + value.toFixed(1) + '</span>';
+      }
+
+      function scheduleDashboardRefresh() {
+        if (dashboardRefreshTimer) return;
+        dashboardRefreshTimer = setTimeout(function () {
+          dashboardRefreshTimer = null;
+          refreshFacultyDashboard(true);
+          fetchInbox();
+        }, 150);
+      }
+
+      function setupDashboardRealtime() {
+        if (!supabase || !authUser) return;
+        if (dashboardRealtimeChannel) dashboardRealtimeChannel.unsubscribe();
+
+        dashboardRealtimeChannel = supabase.channel('faculty_dashboard:' + authUser.id)
+          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_history', filter: 'mentor_id=eq.' + authUser.id }, function () {
+            scheduleDashboardRefresh();
+          })
+          .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'chat_history', filter: 'mentor_id=eq.' + authUser.id }, function () {
+            scheduleDashboardRefresh();
+          })
+          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_sessions', filter: 'mentor_id=eq.' + authUser.id }, function () {
+            scheduleDashboardRefresh();
+          })
+          .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'chat_sessions', filter: 'mentor_id=eq.' + authUser.id }, function () {
+            scheduleDashboardRefresh();
+          })
+          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'feedback', filter: 'mentor_id=eq.' + authUser.id }, function () {
+            scheduleDashboardRefresh();
+          })
+          .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'feedback', filter: 'mentor_id=eq.' + authUser.id }, function () {
+            scheduleDashboardRefresh();
+          })
+          .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'users', filter: 'id=eq.' + authUser.id }, function () {
+            scheduleDashboardRefresh();
+          })
+          .subscribe();
+      }
+
+      function renderResolvedPendingChart(resolvedCount, pendingCount) {
+        var ctx = document.getElementById('resolvedPendingChart');
+        if (!ctx || !window.Chart) return;
+
+        if (typeof window.Chart.getChart === 'function') {
+          var existing = window.Chart.getChart(ctx);
+          if (existing) existing.destroy();
+        }
+
+        if (resolvedPendingChart) resolvedPendingChart.destroy();
+
+        resolvedPendingChart = new Chart(ctx, {
+          type: 'pie',
+          data: {
+            labels: ['Resolved', 'Pending'],
+            datasets: [{
+              data: [resolvedCount || 0, pendingCount || 0],
+              backgroundColor: ['rgba(52, 199, 89, 0.85)', 'rgba(255, 159, 10, 0.85)'],
+              borderColor: ['#34c759', '#ff9f0a'],
+              borderWidth: 1,
+            }],
+          },
+          options: {
+            maintainAspectRatio: false,
+            responsive: true,
+            plugins: {
+              legend: {
+                labels: {
+                  color: 'rgba(255,255,255,0.85)',
+                },
+              },
+            },
+          },
+        });
+        window.myChart = resolvedPendingChart;
+      }
+
+      function renderCategoryChart(breakdown) {
+        var ctx = document.getElementById('categoryQueriesChart');
+        if (!ctx || !window.Chart) return;
+
+        if (typeof window.Chart.getChart === 'function') {
+          var existing = window.Chart.getChart(ctx);
+          if (existing) existing.destroy();
+        }
+
+        if (categoryQueriesChart) categoryQueriesChart.destroy();
+
+        var labels = ['Academics', 'Career', 'Financial', 'POSH'];
+        var values = labels.map(function (k) {
+          return Number((breakdown && breakdown[k]) || 0);
+        });
+
+        categoryQueriesChart = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: labels,
+            datasets: [{
+              label: 'Queries',
+              data: values,
+              backgroundColor: [
+                'rgba(0, 122, 255, 0.78)',
+                'rgba(88, 86, 214, 0.78)',
+                'rgba(52, 199, 89, 0.78)',
+                'rgba(255, 159, 10, 0.78)'
+              ],
+              borderRadius: 8,
+              borderSkipped: false,
+            }],
+          },
+          options: {
+            maintainAspectRatio: false,
+            responsive: true,
+            plugins: {
+              legend: { display: false },
+            },
+            scales: {
+              x: {
+                ticks: { color: 'rgba(255,255,255,0.78)' },
+                grid: { color: 'rgba(255,255,255,0.08)' },
+              },
+              y: {
+                beginAtZero: true,
+                ticks: { color: 'rgba(255,255,255,0.78)', precision: 0 },
+                grid: { color: 'rgba(255,255,255,0.08)' },
+              },
+            },
+          },
+        });
+      }
+
+      async function loadDashboardAnalytics(silent) {
+        try {
+          var res = await fetch(API_BASE + '/api/faculty/dashboard-analytics', {
+            headers: { 'Authorization': 'Bearer ' + authToken }
+          });
+          if (!res.ok) throw new Error('Dashboard analytics request failed with status ' + res.status);
+          var data = await res.json();
+          console.log('Dashboard Data:', data);
+
+          var total = Number(data.totalQueries || 0);
+          var resolved = Number(data.resolvedQueries || 0);
+          var pending = Number(data.pendingQueries || 0);
+          var avgRating = Number(data.avgRating || 0);
+
+          lastDashboardAnalytics = {
+            totalQueries: total,
+            resolvedQueries: resolved,
+            pendingQueries: pending,
+            avgRating: avgRating,
+            categoryBreakdown: data.categoryBreakdown || {}
+          };
+
+          var totalEl = document.getElementById('dashTotalQueries');
+          if (totalEl) totalEl.textContent = String(total);
+          var resolvedEl = document.getElementById('dashResolvedQueries');
+          if (resolvedEl) resolvedEl.textContent = String(resolved);
+          var pendingEl = document.getElementById('dashPendingQueries');
+          if (pendingEl) pendingEl.textContent = String(pending);
+          var ratingEl = document.getElementById('dashAverageRating');
+          if (ratingEl) ratingEl.textContent = avgRating.toFixed(1);
+
+          var subtitle = document.getElementById('facultyMainSubtitle');
+          if (subtitle) subtitle.textContent = 'Total ' + total + ' queries • ' + pending + ' pending';
+        } catch (err) {
+          var fallbackStats = lastDashboardAnalytics || { totalQueries: 0, resolvedQueries: 0, pendingQueries: 0, avgRating: 0, categoryBreakdown: {} };
+          var fallbackTotalEl = document.getElementById('dashTotalQueries');
+          if (fallbackTotalEl) fallbackTotalEl.textContent = String(fallbackStats.totalQueries || 0);
+          var fallbackResolvedEl = document.getElementById('dashResolvedQueries');
+          if (fallbackResolvedEl) fallbackResolvedEl.textContent = String(fallbackStats.resolvedQueries || 0);
+          var fallbackPendingEl = document.getElementById('dashPendingQueries');
+          if (fallbackPendingEl) fallbackPendingEl.textContent = String(fallbackStats.pendingQueries || 0);
+          var fallbackRatingEl = document.getElementById('dashAverageRating');
+          if (fallbackRatingEl) fallbackRatingEl.textContent = Number(fallbackStats.avgRating || 0).toFixed(1);
+          var fallbackSubtitle = document.getElementById('facultyMainSubtitle');
+          if (fallbackSubtitle && !silent) fallbackSubtitle.textContent = 'Analytics unavailable right now';
+          if (!silent) console.error('Dashboard analytics load error:', err);
+        }
+      }
+
+      // ── Load questions from server ───────────────────────────────────────────────
+      async function loadQuestions(silent) {
+        var qList = document.getElementById('questionsList');
+        if (!qList) return;
+        if (!silent) qList.innerHTML =
+          '<div class="loading-spinner"><div class="spinner"></div></div>';
+        try {
+          const res = await fetch(API_BASE + '/api/faculty/questions', {
+            headers: { 'Authorization': 'Bearer ' + authToken }
+          });
+          if (res.status === 401 || res.status === 403) {
+            localStorage.removeItem('authToken');
+            localStorage.removeItem('authUser');
+            window.location.href = 'index.html';
+            return;
+          }
+          const data = await res.json();
+          allQuestions = data.questions || [];
+          // If the server returned a category, update the page header
+          if (data.facultyCategory && document.querySelector('.page-header h1').textContent === 'Student Questions') {
+            document.querySelector('.page-header h1').textContent = data.facultyCategory + ' Questions';
+            document.querySelector('.page-header p').textContent = 'Viewing questions for your category: ' + data.facultyCategory;
+          }
+          updateStats(allQuestions);
+          renderQuestions();
+        } catch (err) {
+          console.error(err);
+          qList.innerHTML =
+            '<div class="empty-state"><div class="empty-icon">⚠️</div><p>Could not load questions. Is the server running?</p></div>';
+        }
+      }
+
+      // ── Stats ────────────────────────────────────────────────────────────────────
+      function updateStats(q) {
+        document.getElementById('statTotal').textContent = q.length;
+        var solved = q.filter(function (x) { return x.is_resolved; }).length;
+        var pending = q.length - solved;
+        var solvedEl = document.getElementById('statSolved');
+        var pendEl = document.getElementById('statPending');
+        if (solvedEl) solvedEl.textContent = solved;
+        if (pendEl) pendEl.textContent = pending;
+
+        // Update header subtitle with pending count
+        const subtitle = document.getElementById('facultyMainSubtitle');
+        if (subtitle) {
+          subtitle.textContent = `You have ${pending} pending questions today.`;
+        }
+
+        var acadEl = document.getElementById('statAcademics');
+        var careerEl = document.getElementById('statCareer');
+        var finEl = document.getElementById('statFinancial');
+        var poshEl = document.getElementById('statPOSH');
+        if (acadEl) acadEl.textContent = q.filter(function (x) { return x.category === 'Academics'; }).length;
+        if (careerEl) careerEl.textContent = q.filter(function (x) { return x.category === 'Career'; }).length;
+        if (finEl) finEl.textContent = q.filter(function (x) { return x.category === 'Financial'; }).length;
+        if (poshEl) poshEl.textContent = q.filter(function (x) { return x.category === 'POSH'; }).length;
+      }
+
+      // ── Make Stats Clickable ──────────────────────────────────────────────────
+      document.getElementById('statPending').closest('.perf-card').style.cursor = 'pointer';
+      document.getElementById('statPending').closest('.perf-card').addEventListener('click', () => {
+        var sortSelectEl = document.getElementById('sortSelect');
+        if (sortSelectEl) sortSelectEl.value = 'pending';
+        queryViewMode = 'pending';
+        document.getElementById('profileDropdown').classList.remove('show');
+        document.querySelectorAll('[data-filter]').forEach(function (b) { b.classList.remove('active'); });
+        var allBtn = document.querySelector('[data-filter="All"]');
+        if (allBtn) allBtn.classList.add('active');
+        renderQuestions();
+        if (sortSelectEl) showToast('Viewing Pending Questions');
+      });
+
+      document.getElementById('statTotal').closest('.perf-card').style.cursor = 'pointer';
+      document.getElementById('statTotal').closest('.perf-card').addEventListener('click', () => {
+        var sortSelectEl = document.getElementById('sortSelect');
+        if (sortSelectEl) sortSelectEl.value = 'newest';
+        queryViewMode = 'all';
+        activeFilter = 'All';
+        document.querySelectorAll('[data-filter]').forEach(b => b.classList.remove('active'));
+        var allBtn = document.querySelector('[data-filter="All"]');
+        if (allBtn) allBtn.classList.add('active');
+        document.getElementById('profileDropdown').classList.remove('show');
+        renderQuestions();
+        if (sortSelectEl) showToast('Viewing All Questions');
+      });
+
+      // ── Notification System ───────────────────────────────────────────────────
+      var notifications = [];
+      var notifBtn = document.getElementById('navNotifBtn');
+      var notifDropdown = document.getElementById('notifDropdown');
+      var notifBadge = document.getElementById('notifBadge');
+      var notifList = document.getElementById('notifList');
+
+      if (notifBtn) {
+        notifBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          notifDropdown.style.display = notifDropdown.style.display === 'block' ? 'none' : 'block';
+          if (notifDropdown.style.display === 'block') fetchNotifications();
+        });
+        document.addEventListener('click', function () { notifDropdown.style.display = 'none'; });
+      }
+
+      async function fetchNotifications() {
+        try {
+          var res = await fetch(API_BASE + '/api/notifications', {
+            headers: { 'Authorization': 'Bearer ' + authToken }
+          });
+          var data = await res.json();
+          notifications = data.notifications || [];
+          renderNotifications();
+        } catch (err) { console.error(err); }
+      }
+
+      function renderNotifications() {
+        if (!notifList) return;
+        var unread = notifications.filter(n => !n.is_read).length;
+        if (unread > 0) {
+          notifBadge.textContent = unread > 9 ? '9+' : unread;
+          notifBadge.style.display = 'flex';
+        } else { notifBadge.style.display = 'none'; }
+
+        if (notifications.length === 0) {
+          notifList.innerHTML = '<p class="notif-empty" style="text-align:center; padding:30px 0; color:rgba(255,255,255,0.4);">No new notifications</p>';
+          return;
+        }
+        notifList.innerHTML = notifications.map(n => {
+          const isUrgent = n.type === 'URGENT';
+          const urgentBadge = isUrgent ? '<span style="background:#ff3b30; color:white; font-size:9px; font-weight:800; padding:2px 6px; border-radius:4px; margin-right:6px;">URGENT</span>' : '';
+          return '<div class="notif-item ' + (n.is_read ? '' : 'unread') + '" onclick="handleNotifClick(\'' + n.id + '\', \'' + (n.chat_id || '') + '\')" style="padding:16px 20px; border-bottom:1px solid rgba(255,255,255,0.05); cursor:pointer; transition:background 0.2s;">' +
+            '<div style="display:flex; align-items:flex-start; gap:10px;">' +
+            '<div style="flex:1;">' +
+            '<div style="font-size:14px; color:#fff; line-height:1.4; margin-bottom:4px;">' + urgentBadge + esc(n.text) + '</div>' +
+            '<div style="font-size:12px; color:rgba(255,255,255,0.4);">' + new Date(n.created_at).toLocaleTimeString() + '</div>' +
+            '</div>' +
+            (n.is_read ? '' : '<div style="width:8px; height:8px; background:#007AFF; border-radius:50%; margin-top:6px;"></div>') +
+            '</div>' +
+            '</div>';
+        }).join('');
+      }
+
+      window.handleNotifClick = async function (id, chatId) {
+        try {
+          // 1. Mark as read in DB
+          await fetch(API_BASE + '/api/notifications/' + id + '/read', {
+            method: 'PATCH',
+            headers: { 'Authorization': 'Bearer ' + authToken }
+          });
+
+          // 2. Update local state
+          notifications = notifications.map(n => n.id === id ? Object.assign({}, n, { is_read: true }) : n);
+          renderNotifications();
+
+          // 3. Close dropdown
+          notifDropdown.style.display = 'none';
+
+          // 4. If notification belongs to a chat, open it
+          if (chatId) {
+            openInboxChat(chatId);
+          }
+        } catch (err) {
+          console.error('handleNotifClick error:', err);
+        }
+      };
+
+      async function openInboxChat(chatId) {
+        // Ensure inbox is visible
+        if (inboxPage.style.display !== 'block') {
+          navInboxBtn.click();
+        }
+
+        // Fetch fresh inbox data before trying to open the session.
+        await fetchInbox();
+        const session = inboxSessions.find(s => s.id === chatId);
+        if (!session) return;
+        const user = session.other_user || {};
+        startChatFromInbox(session.id, user.name || 'Student', user.avatar_url || '/images/professor.png');
+      }
+
+      document.getElementById('clearNotifsBtn')?.addEventListener('click', async function () {
+        await fetch(API_BASE + '/api/notifications', { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + authToken } });
+        notifications = [];
+        renderNotifications();
+      });
+
+      // ── Inbox System ───────────────────────────────────────────────────────────
+      var inboxSessions = [];
+      var activeSessionId = null;
+      var activeSessionResolved = false;
+      var currentInboxFilter = 'all';
+      var currentInboxSearch = '';
+      var currentInboxTab = 'primary';
+      var isInboxSending = false;
+      var navInboxBtn = document.getElementById('navInboxBtn');
+      var inboxPage = document.getElementById('inboxPage');
+      var resolveSessionBtn = document.getElementById('resolveSessionBtn');
+      var reopenSessionBtn = document.getElementById('reopenSessionBtn');
+      var mentorReopenTimerEl = document.getElementById('mentorReopenTimer');
+      var mentorReopenStateEl = document.getElementById('mentorReopenState');
+      var activeSessionResolvedAt = null;
+      var mentorReopenTimerInterval = null;
+
+      function getReopenRemainingMs(resolvedAt) {
+        if (!resolvedAt) return 0;
+        var resolvedMs = new Date(resolvedAt).getTime();
+        if (!Number.isFinite(resolvedMs)) return 0;
+        return Math.max(0, REOPEN_WINDOW_MS - (Date.now() - resolvedMs));
+      }
+
+      function formatCountdown(ms) {
+        var totalSeconds = Math.max(0, Math.floor(ms / 1000));
+        var minutes = Math.floor(totalSeconds / 60);
+        var seconds = totalSeconds % 60;
+        return String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0');
+      }
+
+      function stopMentorReopenTimer() {
+        if (mentorReopenTimerInterval) {
+          clearInterval(mentorReopenTimerInterval);
+          mentorReopenTimerInterval = null;
+        }
+      }
+
+      function updateMentorReopenStateUI() {
+        if (!mentorReopenStateEl || !mentorReopenTimerEl || !reopenSessionBtn) return;
+        if (!activeSessionId || !activeSessionResolved) {
+          mentorReopenStateEl.style.display = 'none';
+          return;
+        }
+
+        var remaining = getReopenRemainingMs(activeSessionResolvedAt);
+        mentorReopenStateEl.style.display = 'inline-flex';
+
+        if (remaining > 0) {
+          mentorReopenTimerEl.textContent = 'Reopen available for ' + formatCountdown(remaining);
+          reopenSessionBtn.style.display = 'inline-flex';
+          reopenSessionBtn.disabled = false;
+        } else {
+          mentorReopenTimerEl.textContent = 'This conversation has been closed. Please start a new chat.';
+          reopenSessionBtn.style.display = 'none';
+          reopenSessionBtn.disabled = true;
+        }
+      }
+
+      function startMentorReopenTimer() {
+        stopMentorReopenTimer();
+        updateMentorReopenStateUI();
+        if (!activeSessionResolved || !activeSessionResolvedAt) return;
+
+        mentorReopenTimerInterval = setInterval(function () {
+          updateMentorReopenStateUI();
+        }, 1000);
+      }
+
+      function applyActiveSessionState(session) {
+        if (!session) return;
+        activeSessionResolved = !!session.is_resolved;
+        activeSessionResolvedAt = session.resolved_at || session.last_message_at || null;
+        updateResolveSessionButton();
+        updateInboxComposerState();
+        updateMentorReopenStateUI();
+        if (activeSessionResolved) {
+          startMentorReopenTimer();
+          document.getElementById('activeChatStatus').textContent = 'Resolved';
+        } else {
+          stopMentorReopenTimer();
+          document.getElementById('activeChatStatus').textContent = 'Connected';
+        }
+      }
+
+      function syncInboxTabUI() {
+        Array.prototype.slice.call(document.querySelectorAll('[data-inbox-tab]')).forEach(function (btn) {
+          btn.classList.toggle('active', btn.getAttribute('data-inbox-tab') === currentInboxTab);
+        });
+        Array.prototype.slice.call(document.querySelectorAll('[data-inbox-panel]')).forEach(function (panel) {
+          panel.style.display = panel.getAttribute('data-inbox-panel') === currentInboxTab ? 'block' : 'none';
+        });
+      }
+
+      function updateResolveSessionButton() {
+        if (!resolveSessionBtn) return;
+        if (!activeSessionId) {
+          resolveSessionBtn.disabled = true;
+          resolveSessionBtn.textContent = 'Mark as Resolved';
+          return;
+        }
+        if (activeSessionResolved) {
+          resolveSessionBtn.disabled = true;
+          resolveSessionBtn.textContent = 'Resolved';
+          if (mentorReopenStateEl) mentorReopenStateEl.style.display = 'inline-flex';
+          return;
+        }
+        resolveSessionBtn.disabled = false;
+        resolveSessionBtn.textContent = 'Mark as Resolved';
+        if (mentorReopenStateEl) mentorReopenStateEl.style.display = 'none';
+      }
+
+      function updateInboxComposerState() {
+        var form = document.getElementById('inboxChatForm');
+        var input = document.getElementById('inboxChatInput');
+        if (!form || !input) return;
+
+        var sendBtn = form.querySelector('button[type="submit"]');
+        var footer = form.parentNode;
+        var notice = document.getElementById('resolvedChatNotice');
+
+        if (!notice && footer) {
+          notice = document.createElement('div');
+          notice.id = 'resolvedChatNotice';
+          notice.style.display = 'none';
+          notice.style.marginBottom = '8px';
+          notice.style.padding = '8px 10px';
+          notice.style.borderRadius = '8px';
+          notice.style.background = 'rgba(255, 184, 0, 0.12)';
+          notice.style.border = '1px solid rgba(255, 184, 0, 0.35)';
+          notice.style.color = '#c07d00';
+          notice.style.fontSize = '12px';
+          footer.insertBefore(notice, form);
+        }
+
+        if (activeSessionResolved) {
+          input.disabled = true;
+          input.placeholder = 'Session resolved.';
+          if (sendBtn) {
+            sendBtn.disabled = true;
+            sendBtn.textContent = 'Resolved';
+          }
+          if (notice) {
+            var remaining = getReopenRemainingMs(activeSessionResolvedAt);
+            notice.textContent = remaining > 0
+              ? 'This query is resolved. Reopen available for ' + formatCountdown(remaining) + '.'
+              : 'This conversation has been closed. Please start a new chat.';
+            notice.style.display = 'block';
+          }
+        } else {
+          input.disabled = false;
+          input.placeholder = 'Type a message...';
+          if (sendBtn) {
+            sendBtn.disabled = false;
+            sendBtn.textContent = 'Send';
+          }
+          if (notice) {
+            notice.style.display = 'none';
+          }
+        }
+      }
+
+      resolveSessionBtn?.addEventListener('click', async function () {
+        if (!activeSessionId || activeSessionResolved) return;
+        resolveSessionBtn.disabled = true;
+        resolveSessionBtn.textContent = 'Resolving...';
+        try {
+          var res = await fetch(API_BASE + '/api/faculty/sessions/' + activeSessionId + '/resolve', {
+            method: 'PATCH',
+            headers: { 'Authorization': 'Bearer ' + authToken }
+          });
+          var data = await res.json();
+          if (!res.ok) {
+            showToast(data.error || 'Could not mark chat as resolved.');
+            updateResolveSessionButton();
+            return;
+          }
+
+          activeSessionResolved = true;
+          activeSessionResolvedAt = (data && data.session && (data.session.resolved_at || data.session.last_message_at)) || new Date().toISOString();
+          document.getElementById('activeChatStatus').textContent = 'Resolved';
+          updateResolveSessionButton();
+          updateInboxComposerState();
+          startMentorReopenTimer();
+          showToast('✅ Chat marked as resolved');
+          await fetchInbox();
+          refreshFacultyDashboard(true);
+        } catch (err) {
+          console.error(err);
+          showToast('Network error while resolving chat.');
+          updateResolveSessionButton();
+        }
+      });
+
+      reopenSessionBtn?.addEventListener('click', async function () {
+        if (!activeSessionId || !activeSessionResolved) return;
+        var remaining = getReopenRemainingMs(activeSessionResolvedAt);
+        if (remaining <= 0) {
+          updateMentorReopenStateUI();
+          return;
+        }
+
+        reopenSessionBtn.disabled = true;
+        try {
+          var res = await fetch(API_BASE + '/api/sessions/' + activeSessionId + '/reopen', {
+            method: 'PATCH',
+            headers: { 'Authorization': 'Bearer ' + authToken }
+          });
+          var data = await res.json();
+          if (!res.ok) {
+            showToast(data.error || 'Could not reopen chat.');
+            updateMentorReopenStateUI();
+            return;
+          }
+
+          activeSessionResolved = false;
+          activeSessionResolvedAt = null;
+          stopMentorReopenTimer();
+          updateResolveSessionButton();
+          updateInboxComposerState();
+          updateMentorReopenStateUI();
+          document.getElementById('activeChatStatus').textContent = 'Connected';
+          showToast('✅ Chat reopened. You can continue this session.');
+          await fetchInbox();
+        } catch (err) {
+          console.error(err);
+          showToast('Network error while reopening chat.');
+          updateMentorReopenStateUI();
+        } finally {
+          reopenSessionBtn.disabled = false;
+        }
+      });
+
+      if (navInboxBtn) {
+        navInboxBtn.addEventListener('click', function () {
+          if (inboxPage.style.display === 'block') {
+            returnToDashboard(true);
+            return;
+          }
+          hideDashboardView();
+          inboxPage.style.display = 'block';
+          if (window.innerWidth <= 767) {
+            document.body.classList.add('mobile-inbox-open');
+          }
+          fetchInbox();
+        });
+
+        document.getElementById('backFromInboxBtn')?.addEventListener('click', function () {
+          document.body.classList.remove('mobile-inbox-open');
+          returnToDashboard(false);
+        });
+      }
+
+      document.getElementById('openInboxSidebarBtn')?.addEventListener('click', function () {
+        document.body.classList.add('mobile-inbox-open');
+      });
+
+      document.getElementById('closeInboxSidebarBtn')?.addEventListener('click', function () {
+        document.body.classList.remove('mobile-inbox-open');
+      });
+
+      async function fetchInbox() {
+        try {
+          var res = await fetch(API_BASE + '/api/inbox', { headers: { 'Authorization': 'Bearer ' + authToken } });
+          var data = await res.json();
+          inboxSessions = data.sessions || [];
+          if (activeSessionId) {
+            var activeSession = inboxSessions.find(function (s) { return s.id === activeSessionId; });
+            if (activeSession) {
+              applyActiveSessionState(activeSession);
+            }
+          }
+          renderInbox(currentInboxFilter, currentInboxSearch);
+        } catch (err) { console.error(err); }
+      }
+
+      function renderInbox(filter, search) {
+        const container = document.getElementById('inboxList');
+        const resolvedContainer = document.getElementById('resolvedInboxList');
+        if (!container || !resolvedContainer) return;
+
+        const effectiveFilter = filter || 'all';
+        const effectiveSearch = (search || '').toLowerCase().trim();
+
+        // Sort: Escalated chats always at top
+        let sortedSessions = [...inboxSessions].sort((a, b) => {
+          if (a.is_escalated && !b.is_escalated) return -1;
+          if (!a.is_escalated && b.is_escalated) return 1;
+          return new Date(b.last_message_at) - new Date(a.last_message_at);
+        });
+
+        var activeSessions = sortedSessions.filter(function (session) { return !session.is_resolved; });
+        var resolvedSessions = sortedSessions.filter(function (session) { return !!session.is_resolved; });
+
+        if (effectiveFilter === 'unread') {
+          activeSessions = activeSessions.filter(s => (s.unread_count || 0) > 0);
+        }
+
+        if (effectiveSearch) {
+          activeSessions = activeSessions.filter(s => {
+            var user = s.other_user || {};
+            var candidate = [
+              user.name || '',
+              user.username || '',
+              s.last_message || ''
+            ].join(' ').toLowerCase();
+            return candidate.includes(effectiveSearch);
+          });
+          resolvedSessions = resolvedSessions.filter(s => {
+            var user = s.other_user || {};
+            var candidate = [
+              user.name || '',
+              user.username || '',
+              s.last_message || ''
+            ].join(' ').toLowerCase();
+            return candidate.includes(effectiveSearch);
+          });
+        }
+
+        if (activeSessions.length === 0) {
+          container.innerHTML = '<p class="notif-empty">No student conversations found.</p>';
+        } else {
+          container.innerHTML = activeSessions.map(s => {
+            const isActive = activeSessionId === s.id;
+            const isEscalated = s.is_escalated === true;
+            const user = s.other_user || { name: 'Student' };
+            const lastMsg = s.last_message || 'No messages yet';
+            const dt = s.last_message_at ? new Date(s.last_message_at) : null;
+            const time = dt && !isNaN(dt.getTime()) ? dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+            const unreadCount = s.unread_count || 0;
+            const safeName = esc(user.name || 'Student');
+            const safeLastMsg = esc(lastMsg);
+            const safeAvatar = esc(user.avatar_url || '/images/professor.png');
+
+            return `
+              <div class="inbox-item ${isActive ? 'active' : ''} ${isEscalated ? 'escalated-session' : ''}" 
+                   data-session-id="${s.id}"
+                   data-session-name="${safeName}"
+                   data-session-avatar="${safeAvatar}">
+                <div class="inbox-avatar">
+                  <img src="${safeAvatar}">
+                  ${user.is_online ? '<span class="status-dot-online"></span>' : ''}
+                </div>
+                <div class="inbox-info">
+                  <div class="inbox-info-top">
+                    <span class="inbox-name">${isEscalated ? '🚨 ' : ''}${safeName}</span>
+                    <span class="inbox-time">${time}</span>
+                  </div>
+                  <div class="inbox-message-preview">
+                    <span class="inbox-msg-text">${safeLastMsg}</span>
+                    ${unreadCount > 0 ? '<span class="inbox-unread-count">' + unreadCount + '</span>' : ''}
+                    ${isEscalated ? '<span class="escalated-badge">URGENT</span>' : ''}
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        if (resolvedSessions.length === 0) {
+          resolvedContainer.innerHTML = '<p class="notif-empty">No resolved queries yet.</p>';
+        } else {
+          resolvedContainer.innerHTML = resolvedSessions.map(function (s) {
+            var isActive = activeSessionId === s.id;
+            var user = s.other_user || { name: 'Student' };
+            var dt = s.last_message_at ? new Date(s.last_message_at) : null;
+            var time = dt && !isNaN(dt.getTime()) ? dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+            var safeName = esc(user.name || 'Student');
+            var safeLastMsg = esc(s.last_message || 'Resolved chat');
+            var safeAvatar = esc(user.avatar_url || '/images/professor.png');
+            return `
+              <div class="inbox-item ${isActive ? 'active' : ''}" 
+                   data-session-id="${s.id}"
+                   data-session-name="${safeName}"
+                   data-session-avatar="${safeAvatar}">
+                <div class="inbox-avatar"><img src="${safeAvatar}"></div>
+                <div class="inbox-info">
+                  <div class="inbox-info-top">
+                    <span class="inbox-name">✅ ${safeName}</span>
+                    <span class="inbox-time">${time}</span>
+                  </div>
+                  <div class="inbox-message-preview"><span class="inbox-msg-text">${safeLastMsg}</span></div>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        Array.prototype.slice.call(container.querySelectorAll('.inbox-item')).forEach(function (item) {
+          item.addEventListener('click', function () {
+            var sid = item.getAttribute('data-session-id');
+            var name = item.getAttribute('data-session-name') || 'Student';
+            var avatar = item.getAttribute('data-session-avatar') || '/images/professor.png';
+            startChatFromInbox(sid, name, avatar);
+          });
+        });
+
+        Array.prototype.slice.call(resolvedContainer.querySelectorAll('.inbox-item')).forEach(function (item) {
+          item.addEventListener('click', function () {
+            var sid = item.getAttribute('data-session-id');
+            var name = item.getAttribute('data-session-name') || 'Student';
+            var avatar = item.getAttribute('data-session-avatar') || '/images/professor.png';
+            startChatFromInbox(sid, name, avatar);
+          });
+        });
+
+        const totalUnread = inboxSessions.reduce((acc, s) => acc + (s.unread_count || 0), 0);
+        const badge = document.getElementById('inboxBadge');
+        if (badge) {
+          badge.textContent = totalUnread > 9 ? '9+' : String(totalUnread);
+          badge.style.display = totalUnread > 0 ? 'flex' : 'none';
+        }
+
+        syncInboxTabUI();
+      }
+
+      window.startChatFromInbox = function (sid, name, avatar) {
+        activeSessionId = sid;
+        currentSessionId = sid;
+        var session = inboxSessions.find(function (s) { return s.id === sid; });
+        applyActiveSessionState(session || { is_resolved: false, resolved_at: null });
+        currentInboxTab = activeSessionResolved ? 'general' : 'primary';
+        syncInboxTabUI();
+        renderInbox(currentInboxFilter, currentInboxSearch);
+        updateResolveSessionButton();
+        updateInboxComposerState();
+
+        // UI transitions
+        document.querySelector('.inbox-chat-empty').style.display = 'none';
+        document.getElementById('activeInboxChat').style.display = 'flex';
+        document.getElementById('activeChatAvatar').src = avatar;
+        document.getElementById('activeChatName').textContent = name;
+        document.getElementById('activeChatStatus').textContent = activeSessionResolved ? 'Resolved' : 'Loading...';
+        if (window.innerWidth <= 767) {
+          document.body.classList.remove('mobile-inbox-open');
+        }
+
+        // Mark messages as read
+        fetch(API_BASE + '/api/messages/read', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
+          body: JSON.stringify({ chat_id: sid })
+        });
+
+        loadInboxChatHistory(sid);
+        setupRealtime(sid);
+        fetchInbox(); // Refresh sidebar and unread counters
+      };
+
+      function scrollInboxToBottom() {
+        var msgContainer = document.getElementById('inboxChatMessages');
+        if (!msgContainer) return;
+        requestAnimationFrame(function () {
+          msgContainer.scrollTop = msgContainer.scrollHeight;
+        });
+      }
+
+      async function loadInboxChatHistory(sid) {
+        var msgContainer = document.getElementById('inboxChatMessages');
+        msgContainer.innerHTML = '<p class="notif-empty">Fetching history...</p>';
+        try {
+          var res = await fetch(API_BASE + '/api/messages/' + sid, {
+            headers: { 'Authorization': 'Bearer ' + authToken }
+          });
+          var data = await res.json();
+          var msgs = data.messages || [];
+          applyActiveSessionState(data.session || { is_resolved: false, resolved_at: null });
+          msgContainer.innerHTML = '';
+          msgs.forEach(function (m) { appendInboxMessage(m, { skipScroll: true }); });
+          scrollInboxToBottom();
+          document.getElementById('activeChatStatus').textContent = activeSessionResolved ? 'Resolved' : 'Connected';
+        } catch (err) {
+          console.error(err);
+          msgContainer.innerHTML = '<p class="notif-empty">Error loading messages.</p>';
+        }
+      }
+
+      function getInboxMessageIdentity(m) {
+        if (!m) return null;
+        if (m.id) return String(m.id);
+        return [m.sender_id || '', m.sender_type || '', m.timestamp || '', m.message || ''].join('|');
+      }
+
+      function appendInboxMessage(m, options) {
+        options = options || {};
+        var msgContainer = document.getElementById('inboxChatMessages');
+        if (!msgContainer || !m) return;
+        var msgId = getInboxMessageIdentity(m);
+        if (msgId) {
+          var existing = Array.prototype.slice.call(msgContainer.querySelectorAll('[data-message-id]')).some(function (node) {
+            return node.getAttribute('data-message-id') === msgId;
+          });
+          if (existing) return;
+        }
+        var div = document.createElement('div');
+        if (msgId) div.setAttribute('data-message-id', msgId);
+
+        if (m.sender_type === 'system') {
+          div.className = 'message system';
+          div.textContent = m.message;
+        } else {
+          // If sender is ME (mentor), align right ('user'), otherwise align left ('mentor')
+          var isMe = m.sender_id === authUser.id;
+          div.className = 'message ' + (isMe ? 'user' : 'mentor');
+          div.innerHTML = esc(m.message).replace(/\n/g, '<br>');
+        }
+
+        msgContainer.appendChild(div);
+        if (!options.skipScroll) {
+          scrollInboxToBottom();
+        }
+      }
+
+      document.getElementById('inboxChatForm')?.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var input = document.getElementById('inboxChatInput');
+        var sendBtn = this.querySelector('button[type="submit"]');
+        var msg = input.value.trim();
+        if (!msg || !currentSessionId || isInboxSending) return;
+        if (activeSessionResolved) {
+          showToast('This query has been resolved. Student must start a new conversation.', 'warning');
+          return;
+        }
+
+        isInboxSending = true;
+        input.value = '';
+        if (sendBtn) sendBtn.disabled = true;
+
+        // Optimistic update
+        var tempId = 'pending-' + Date.now();
+        var tempMsg = {
+          id: tempId,
+          message: msg,
+          sender_id: authUser.id,
+          sender_type: 'faculty',
+          timestamp: new Date().toISOString()
+        };
+        appendInboxMessage(tempMsg);
+
+        try {
+
+        var sendRes = await fetch(API_BASE + '/api/messages', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
+          body: JSON.stringify({ chat_id: currentSessionId, message: msg })
+        });
+        var sendData = await sendRes.json();
+        if (sendRes.status === 409 && sendData && sendData.code === 'SESSION_RESOLVED') {
+          activeSessionResolved = true;
+          updateResolveSessionButton();
+          updateInboxComposerState();
+          document.getElementById('activeChatStatus').textContent = 'Resolved';
+          showToast(sendData.error || 'Session was resolved.', 'warning');
+          // Remove optimistic message if failed
+          var tempEl = document.querySelector('[data-message-id="' + tempId + '"]');
+          if (tempEl) tempEl.remove();
+          return;
+        }
+
+        if (!sendRes.ok) {
+          showToast((sendData && sendData.error) || 'Could not send message.');
+          var tempEl = document.querySelector('[data-message-id="' + tempId + '"]');
+          if (tempEl) tempEl.remove();
+          return;
+        }
+
+        if (sendData && sendData.message) {
+          // Replace optimistic message with real one
+          var tempEl = document.querySelector('[data-message-id="' + tempId + '"]');
+          if (tempEl) {
+            tempEl.setAttribute('data-message-id', String(sendData.message.id));
+          } else {
+            appendInboxMessage(sendData.message);
+          }
+        }
+
+        fetchInbox();
+      } catch (err) {
+        console.error(err);
+        showToast('Network error while sending message.');
+        var tempEl = document.querySelector('[data-message-id="' + tempId + '"]');
+        if (tempEl) tempEl.remove();
+      } finally {
+        isInboxSending = false;
+        if (sendBtn && !activeSessionResolved) sendBtn.disabled = false;
+      }
+    });
+
+    document.querySelectorAll('[data-inbox-filter]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        document.querySelectorAll('[data-inbox-filter]').forEach(function (b) { b.classList.remove('active'); });
+        this.classList.add('active');
+        currentInboxFilter = this.getAttribute('data-inbox-filter') || 'all';
+        renderInbox(currentInboxFilter, currentInboxSearch);
+      });
+    });
+
+    document.getElementById('inboxSearchInput')?.addEventListener('input', function (e) {
+      currentInboxSearch = e.target.value || '';
+      renderInbox(currentInboxFilter, currentInboxSearch);
+    });
+
+    document.querySelectorAll('[data-inbox-tab]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        currentInboxTab = this.getAttribute('data-inbox-tab') || 'primary';
+        syncInboxTabUI();
+      });
+    });
+
+    syncInboxTabUI();
+
+    // ── Socket.IO Realtime ─────────────────────────────────────────────────────
+    var mentorSocket = null;
+    var mentorSocketRoomId = null;
+    var typingTimeout = null;
+
+    function disconnectMentorSocket() {
+      if (!mentorSocket) return;
+      try {
+        mentorSocket.off('message');
+        mentorSocket.off('authenticated');
+        mentorSocket.off('joined');
+        mentorSocket.off('unauthorized');
+        mentorSocket.disconnect();
+      } catch (err) {
+        console.warn('[Socket] disconnect cleanup failed:', err);
+      }
+      mentorSocket = null;
+      mentorSocketRoomId = null;
+    }
+
+    function setupRealtime(sid) {
+      disconnectMentorSocket();
+      if (!window.io) {
+        console.warn('[Socket] Client library is not loaded; falling back to polling only.');
+        return;
+      }
+
+      mentorSocketRoomId = sid;
+      mentorSocket = window.io(API_BASE || window.location.origin, {
+        transports: ['websocket', 'polling'],
+        autoConnect: true,
+        reconnection: true
+      });
+
+      mentorSocket.on('connect', function () {
+        console.log('[Socket] connected:', mentorSocket.id);
+        mentorSocket.emit('authenticate', { token: authToken });
+      });
+
+      mentorSocket.on('authenticated', function () {
+        if (!mentorSocketRoomId) return;
+        mentorSocket.emit('join', { chat_id: mentorSocketRoomId, token: authToken });
+      });
+
+      mentorSocket.on('joined', function (payload) {
+        console.log('[Socket] joined room:', payload && payload.chat_id);
+      });
+
+      mentorSocket.on('message', function (payload) {
+        if (!payload || payload.chat_id !== mentorSocketRoomId) return;
+        if (!payload.id) return;
+        var isFromMe = payload.sender_id === authUser.id && payload.sender_type !== 'ai';
+        if (isFromMe) return;
+        appendInboxMessage(payload);
+        fetchInbox();
+      });
+
+      mentorSocket.on('unauthorized', function () {
+        console.warn('[Socket] unauthorized');
+      });
+
+      mentorSocket.on('disconnect', function () {
+        console.log('[Socket] disconnected');
+      });
+
+      mentorSocket.on('connect_error', function (err) {
+        console.warn('[Socket] connect error:', err && err.message ? err.message : err);
+      });
+    }
+
+    document.getElementById('inboxChatInput')?.addEventListener('input', function () {
+      if (!mentorSocket) return;
+      clearTimeout(typingTimeout);
+      typingTimeout = setTimeout(function () {
+        // Typing is optional; message delivery uses Socket.IO room events.
+      }, 250);
+    });
+
+    function setupGlobalRealtime() {
+      if (!supabase || !authUser) return;
+
+      console.log(`[DEBUG] Setting up Global Realtime listener for user: ${authUser.id}`);
+
+      // Clean up existing channel if any
+      if (window.globalNotifChannel) window.globalNotifChannel.unsubscribe();
+
+      window.globalNotifChannel = supabase.channel('global_notifs')
+        .on('postgres_changes', {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'notifications',
+          filter: 'recipient_id=eq.' + authUser.id
+        }, function (p) {
+          console.log(`[DEBUG] NEW NOTIFICATION (Realtime):`, p.new);
+          const isUrgent = p.new.type === 'URGENT';
+
+          // Show premium alert
+          showToast((isUrgent ? '🚨 URGENT: ' : '🆕 ') + p.new.text);
+
+          // Refresh counts and lists
+          fetchNotifications();
+          fetchInbox();
+        })
+        .subscribe((status) => {
+          console.log(`[DEBUG] Global Realtime subscription status: ${status}`);
+        });
+    }
+
+    // ── Helpers ──────────────────────────────────────────────────────────────────
+    function badgeClass(cat) {
+      var map = { Academics: 'badge-academics', Career: 'badge-career', Financial: 'badge-financial', POSH: 'badge-posh' };
+      return map[cat] || 'badge-academics';
+    }
+    function formatDate(ts) {
+      if (!ts) return '';
+      return new Date(ts).toLocaleDateString('en-IN',
+        { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+    function esc(str) {
+      return (str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    // ── Render cards ─────────────────────────────────────────────────────────────
+    function renderQuestions() {
+      var list = document.getElementById('questionsList');
+      var searchEl = document.getElementById('searchInput');
+      var sortEl = document.getElementById('sortSelect');
+      if (!list || !searchEl || !sortEl) return;
+
+      var search = searchEl.value.toLowerCase().trim();
+      var sortMode = sortEl.value;
+      var filtered = allQuestions.slice();
+      if (queryViewMode === 'pending') {
+        filtered = filtered.filter(function (q) { return !q.is_resolved; });
+      }
+      if (activeFilter !== 'All') {
+        filtered = filtered.filter(function (q) { return q.category === activeFilter; });
+      }
+      if (search) filtered = filtered.filter(function (q) {
+        return q.question.toLowerCase().includes(search) ||
+          (q.answer || '').toLowerCase().includes(search) ||
+          (q.student_name || '').toLowerCase().includes(search);
+      });
+      // Sorting
+      if (sortMode === 'pending') {
+        filtered.sort(function (a, b) { return (a.is_resolved ? 1 : 0) - (b.is_resolved ? 1 : 0); });
+      } else if (sortMode === 'resolved') {
+        filtered.sort(function (a, b) { return (b.is_resolved ? 1 : 0) - (a.is_resolved ? 1 : 0); });
+      } else {
+        filtered.sort(function (a, b) { return new Date(b.timestamp) - new Date(a.timestamp); });
+      }
+
+      document.getElementById('listTitle').textContent = 'Questions (' + filtered.length + ')';
+      if (filtered.length === 0) {
+        list.innerHTML = '<div class="empty-state"><div class="empty-icon">💬</div><p>No questions found.</p></div>';
+        return;
+      }
+      list.innerHTML = filtered.map(function (q) {
+        var editedBadge = q.faculty_edited_by ? '<span class="edited-badge">✏️ Edited by faculty</span>' : '';
+        var resolvedBadge = q.is_resolved ? '<span class="resolved-badge">✅ Resolved</span>' : '';
+        var resolveBtn = !q.is_resolved
+          ? '<button class="btn-resolve" id="resolveBtn-' + q.id + '" onclick="markResolved(\'' + q.id + '\')">✅ Mark Resolved</button>'
+          : '<span style="font-size:12px;color:rgba(52,199,89,0.7);">Resolved ✓</span>';
+        return '<div class="question-card' + (q.is_resolved ? ' resolved' : '') + '" id="card-' + q.id + '">' +
+          '<div class="question-card-header">' +
+          '<span class="category-badge ' + badgeClass(q.category) + '">' + q.category + '</span>' +
+          (q.student_name ? '<span class="question-user"><span class="question-user-dot"></span>' + esc(q.student_name) + '</span>' : '') +
+          editedBadge + resolvedBadge +
+          '<span class="question-meta">' + formatDate(q.timestamp) + '</span>' +
+          '</div>' +
+          '<div class="question-text">❓ ' + esc(q.question) + '</div>' +
+          '<div class="card-actions">' +
+          '<button class="toggle-answer" onclick="toggleAnswer(\'' + q.id + '\')">' +
+          '<span id="toggleIcon-' + q.id + '">&#9660;</span> View Answer' +
+          '</button>' +
+          '<button class="btn-edit" onclick="openEdit(\'' + q.id + '\')">✏️ Edit Answer</button>' +
+          resolveBtn +
+          '</div>' +
+          '<div class="answer-text" id="answer-' + q.id + '">' +
+          '🤖 ' + esc(q.answer || 'No answer recorded.') +
+          (q.faculty_edited_at ? '<br><br><small style="color:rgba(255,255,255,0.35);">Last edited: ' + formatDate(q.faculty_edited_at) + '</small>' : '') +
+          (q.resolved_at ? '<br><small style="color:rgba(52,199,89,0.6);">Resolved: ' + formatDate(q.resolved_at) + '</small>' : '') +
+          '</div>' +
+          '<div class="edit-form" id="editForm-' + q.id + '">' +
+          '<textarea class="edit-textarea" id="editArea-' + q.id + '">' + esc(q.answer || '') + '</textarea>' +
+          '<div class="edit-actions">' +
+          '<button class="btn-save" id="saveBtn-' + q.id + '" onclick="saveEdit(\'' + q.id + '\')">💾 Save Answer</button>' +
+          '<button class="btn-cancel" onclick="closeEdit(\'' + q.id + '\')">✕ Cancel</button>' +
+          '</div>' +
+          '</div>' +
+          '</div>';
+      }).join('');
+    }
+
+    // ── Toggle view ───────────────────────────────────────────────────────────────
+    window.toggleAnswer = function (id) {
+      var ans = document.getElementById('answer-' + id);
+      var icon = document.getElementById('toggleIcon-' + id);
+      if (!ans) return;
+      var open = ans.classList.toggle('expanded');
+      icon.textContent = open ? '▲' : '▼';
+    };
+
+    // ── Open edit ────────────────────────────────────────────────────────────────
+    window.openEdit = function (id) {
+      var ans = document.getElementById('answer-' + id);
+      if (ans) ans.classList.remove('expanded');
+      var form = document.getElementById('editForm-' + id);
+      if (form) form.classList.add('open');
+      // Pre-fill textarea with current answer text
+      var q = null;
+      for (var i = 0; i < allQuestions.length; i++) {
+        if (allQuestions[i].id === id) { q = allQuestions[i]; break; }
+      }
+      if (q) {
+        var ta = document.getElementById('editArea-' + id);
+        if (ta) ta.value = q.answer || '';
+      }
+    };
+
+    // ── Close edit ────────────────────────────────────────────────────────────────
+    window.closeEdit = function (id) {
+      var form = document.getElementById('editForm-' + id);
+      if (form) form.classList.remove('open');
+    };
+
+    // ── Save edit (PUT API) ───────────────────────────────────────────────────────
+    window.saveEdit = async function (id) {
+      var ta = document.getElementById('editArea-' + id);
+      var btn = document.getElementById('saveBtn-' + id);
+      if (!ta || !btn) return;
+
+      var newAnswer = ta.value.trim();
+      if (!newAnswer) { showToast('Answer cannot be empty.'); return; }
+
+      btn.disabled = true;
+      btn.textContent = 'Saving…';
+
+      try {
+        var res = await fetch(API_BASE + '/api/faculty/questions/' + id, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
+          body: JSON.stringify({ answer: newAnswer })
+        });
+        var data = await res.json();
+        if (!res.ok) { showToast(data.error || 'Save failed.'); return; }
+
+        // Update local data so re-render shows the badge
+        for (var i = 0; i < allQuestions.length; i++) {
+          if (allQuestions[i].id === id) {
+            allQuestions[i].answer = newAnswer;
+            allQuestions[i].faculty_edited_by = authUser.username || authUser.email;
+            allQuestions[i].faculty_edited_at = new Date().toISOString();
+            break;
+          }
+        }
+
+        closeEdit(id);
+        renderQuestions();
+        showToast('✅ Answer saved successfully!');
+      } catch (err) {
+        console.error(err);
+        showToast('Network error. Could not save.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '💾 Save Answer';
+      }
+    };
+
+    // ── Mark as Resolved ────────────────────────────────────────────────
+    window.markResolved = async function (id) {
+      var btn = document.getElementById('resolveBtn-' + id);
+      if (btn) { btn.disabled = true; btn.textContent = 'Resolving…'; }
+      try {
+        var res = await fetch(API_BASE + '/api/faculty/questions/' + id + '/resolve', {
+          method: 'PATCH',
+          headers: { 'Authorization': 'Bearer ' + authToken }
+        });
+        var data = await res.json();
+        if (!res.ok) {
+          showToast(data.error || 'Could not resolve question. Make sure you are the assigned mentor.');
+          if (btn) { btn.disabled = false; btn.textContent = '✅ Mark Resolved'; }
+          return;
+        }
+        // Update local state
+        for (var i = 0; i < allQuestions.length; i++) {
+          if (allQuestions[i].id === id) {
+            allQuestions[i].is_resolved = true;
+            allQuestions[i].resolved_at = new Date().toISOString();
+            break;
+          }
+        }
+        renderQuestions();
+        updateStats(allQuestions);
+        showToast('✅ Question marked as resolved!');
+        scheduleDashboardRefresh();
+      } catch (err) {
+        console.error(err);
+        showToast('Network error.');
+        if (btn) { btn.disabled = false; btn.textContent = '✅ Mark Resolved'; }
+      }
+    };
+
+    // ── Filter buttons ────────────────────────────────────────────────
+    document.querySelectorAll('[data-filter]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        document.querySelectorAll('[data-filter]').forEach(function (b) { b.classList.remove('active'); });
+        this.classList.add('active');
+        activeFilter = this.dataset.filter;
+        renderQuestions();
+      });
+    });
+
+    // ── Search + Sort ────────────────────────────────────────────────
+    document.getElementById('searchInput')?.addEventListener('input', renderQuestions);
+    document.getElementById('sortSelect')?.addEventListener('change', renderQuestions);
+
+    // ── Toast ─────────────────────────────────────────────────────────────────────
+    function showToast(msg) {
+      var t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(function () { t.classList.remove('show'); }, 3000);
+    }
+
+    // ── Load Faculty Performance Stats ────────────────────────────────
+    async function loadFacultyStats() {
+      try {
+        var res = await fetch(API_BASE + '/api/faculty/stats', {
+          headers: { 'Authorization': 'Bearer ' + authToken }
+        });
+        if (!res.ok) throw new Error('Faculty stats request failed with status ' + res.status);
+        var d = await res.json();
+
+        // Stars display
+        var rating = d.rating || 4.5;
+        var starsEl = document.getElementById('perfStars');
+        if (starsEl) starsEl.innerHTML = renderRatingStars(rating);
+
+        // Update the Performance cards using the consolidated IDs
+        var scEl = document.getElementById('statSolved');
+        if (scEl) scEl.textContent = d.solvedCount || d.solved || 0;
+
+        var ptEl = document.getElementById('statTotal');
+        if (ptEl) ptEl.textContent = d.total || 0;
+
+        // Calculate pending if not provided directly, or just let it be updated by updateStats
+        var spEl = document.getElementById('statPending');
+        if (spEl) {
+          var total = d.total || 0;
+          var solved = d.solvedCount || d.solved || 0;
+          spEl.textContent = Math.max(0, total - solved);
+        }
+
+        var avgEl = document.getElementById('statAvgResp');
+        if (avgEl) avgEl.textContent = d.avgResponseMin ? d.avgResponseMin + ' min' : '–';
+
+        // Top Mentor badge
+        var badge = document.getElementById('topMentorBadge');
+        if (badge) badge.style.display = d.isTopMentor ? 'inline-flex' : 'none';
+      } catch (err) {
+        var fallbackRating = 4.5;
+        var fallbackSolved = Number((authUser && authUser.solved_count) || 0);
+        var fallbackTotal = Number((authUser && authUser.total_queries) || 0);
+        var fallbackPending = Math.max(0, fallbackTotal - fallbackSolved);
+        var starsEl = document.getElementById('perfStars');
+        if (starsEl) starsEl.innerHTML = renderRatingStars(fallbackRating);
+        var scEl = document.getElementById('statSolved');
+        if (scEl) scEl.textContent = String(fallbackSolved);
+        var ptEl = document.getElementById('statTotal');
+        if (ptEl) ptEl.textContent = String(fallbackTotal);
+        var spEl = document.getElementById('statPending');
+        if (spEl) spEl.textContent = String(fallbackPending);
+        var avgEl = document.getElementById('statAvgResp');
+        if (avgEl) avgEl.textContent = '–';
+        console.warn('Faculty stats error:', err);
+      }
+    }
+
+    // ── Profile Dropdown Toggle ───────────────────────────────────────
+    var profileWrapper = document.getElementById('profileWrapper');
+    var profileDropdown = document.getElementById('profileDropdown');
+    var navUser = document.getElementById('navUser');
+
+    if (profileWrapper && profileDropdown) {
+      profileWrapper.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var isShown = profileDropdown.classList.toggle('show');
+        navUser.classList.toggle('active', isShown);
+      });
+
+      document.addEventListener('click', function () {
+        profileDropdown.classList.remove('show');
+        navUser.classList.remove('active');
+      });
+    }
+
+    // ── Init ──────────────────────────────────────────────────────────────
+    refreshFacultyDashboard(false);
+    setupGlobalRealtime();
+    setupDashboardRealtime();
+    fetchNotifications();
+    fetchInbox();
+    updateResolveSessionButton();
+    setInterval(function () { refreshFacultyDashboard(true); }, 30000);
+    setInterval(function () { fetchInbox(); }, 15000); // Poll inbox slightly more often
+    })();
+  </script>
+</body>
+
+</html>
